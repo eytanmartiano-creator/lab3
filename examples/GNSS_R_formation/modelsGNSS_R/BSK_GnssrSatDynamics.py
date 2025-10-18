@@ -20,7 +20,7 @@ import numpy as np
 from Basilisk import __path__
 from Basilisk.simulation import (spacecraft, simpleNav, simpleMassProps, reactionWheelStateEffector,
                                  thrusterDynamicEffector, simpleSolarPanel, simplePowerSink, simpleBattery, fuelTank,
-                                 ReactionWheelPower)
+                                 ReactionWheelPower, magnetometer, MtbEffector)
 from Basilisk.utilities import (macros as mc, unitTestSupport as sp, RigidBodyKinematics as rbk,
                                 simIncludeRW, simIncludeThruster)
 
@@ -58,6 +58,8 @@ class BSKDynamicModels:
         self.powerSink = simplePowerSink.SimplePowerSink()
         self.powerMonitor = simpleBattery.SimpleBattery()
         self.fuelTankStateEffector = fuelTank.FuelTank()
+        self.TAM = magnetometer.Magnetometer() # Three Axis Magnetometer (measuring magnetic field)
+#        self.mtbEff = MtbEffector.MtbEffector() # Magnet Torquer
 
         self.rwPowerList = []
         for item in range(self.numRW):
@@ -76,6 +78,8 @@ class BSKDynamicModels:
         SimBase.AddModelToTask(self.taskName, self.powerSink, 100)
         SimBase.AddModelToTask(self.taskName, self.powerMonitor, 100)
         SimBase.AddModelToTask(self.taskName, self.fuelTankStateEffector, 100)
+        SimBase.AddModelToTask(self.taskName, self.TAM, 100)
+#        SimBase.AddModelToTask(self.taskName, self.mtbEff, 100)
 
         for item in range(self.numRW):
             SimBase.AddModelToTask(self.taskName, self.rwPowerList[item], 100)
@@ -115,6 +119,12 @@ class BSKDynamicModels:
         """
         SimBase.EnvModel.eclipseObject.addSpacecraftToModel(self.scObject.scStateOutMsg)
 
+    def SetWmmObject(self, SimBase):
+        """
+        Adds the spacecraft to the WMM magnetic field module.
+        """
+        SimBase.EnvModel.magneticField.addSpacecraftToModel(self.scObject.scStateOutMsg)
+
     def SetSimpleNavObject(self):
         """
         Defines the navigation module.
@@ -147,13 +157,13 @@ class BSKDynamicModels:
 
         for elAngle, azAngle, posVector in zip(rwElAngle, rwAzimuthAngle, rwPosVector):
             gsHat = (rbk.Mi(-azAngle, 3).dot(rbk.Mi(elAngle, 2))).dot(np.array([1, 0, 0]))
-            self.rwFactory.create('Honeywell_HR16',
-                                  gsHat,
-                                  maxMomentum=maxRWMomentum,
-                                  rWB_B=posVector)
-#            self.rwFactory.create('NanoAvionics_RW0',
+#            self.rwFactory.create('Honeywell_HR16',
 #                                  gsHat,
+#                                  maxMomentum=maxRWMomentum,
 #                                  rWB_B=posVector)
+            self.rwFactory.create('NanoAvionics_RW0',
+                                  gsHat,
+                                  rWB_B=posVector)
 
         self.numRW = self.rwFactory.getNumOfDevices()
         self.rwFactory.addToSpacecraft("RWArray" + str(self.spacecraftIndex), self.rwStateEffector, self.scObject)
@@ -231,21 +241,51 @@ class BSKDynamicModels:
         for item in range(self.numRW):
             self.powerMonitor.addPowerNodeToModel(self.rwPowerList[item].nodePowerOutMsg)
 
+    def SetTAM(self, SimBase):
+        """Sets up the magnetometer"""
+        self.TAM.ModelTag = "ThreeAxisMagnetometer" + str(self.spacecraftIndex)
+        # specify the optional TAM variables
+        self.TAM.scaleFactor = 1.0
+        self.TAM.senNoiseStd = [0.0,  0.0, 0.0]
+
+        # Add the spacecraft to the magnetic field model
+        SimBase.EnvModel.magneticField.addSpacecraftToModel(self.scObject.scStateOutMsg)
+        self.TAM.stateInMsg.subscribeTo(self.scObject.scStateOutMsg) #TODO is this in the right place?
+        self.TAM.magInMsg.subscribeTo(SimBase.EnvModel.magneticField.envOutMsgs[0]) #TODO is this in the right place?
+
+    def setMtbEff(self):
+        """Sets up the magnetorquer"""
+        self.mtbEff.ModelTag = "MtbEff" + str(self.spacecraftIndex)
+        # Add the the magnetic torquer to the spacecraft
+        self.scObject.addDynamicEffector(self.mtbEff)
+
+        mtbMomentumManagementObj
+
+        self.mtbEff.mtbCmdInMsg.subscribeTo(mtbMomentumManagementObj.mtbCmdOutMsg)
+
     # Global call to initialize every module
     def InitAllDynObjects(self, SimBase):
         """
         Initializes all dynamic objects.
         """
+        # Initialize SC Hub (SC mass and balance)
         self.SetSpacecraftHub()
-        self.SetGravityBodies(SimBase)
+        # Connect the spacecraft to the environment modules
+        self.SetGravityBodies(SimBase) # Gravity Bodys
+        self.SetEclipseObject(SimBase) # Eclipse (SC in shadow / light)
+        self.SetWmmObject(SimBase) # World magnetic model
+        # TODO add atmoshere model
+        # Set ground locations
+        self.SetGroundLocations(SimBase)
+        # Initialize SC modules
         self.SetReactionWheelDynEffector()
         self.SetReactionWheelPower()
         self.SetThrusterDynEffector()
         self.SetFuelTank()
         self.SetSimpleNavObject()
         self.SetSimpleMassPropsObject()
-        self.SetGroundLocations(SimBase)
-        self.SetEclipseObject(SimBase)
         self.SetSolarPanel(SimBase)
         self.SetPowerSink()
         self.SetBattery()
+        self.SetTAM(SimBase)
+#        self.setMtbEff()

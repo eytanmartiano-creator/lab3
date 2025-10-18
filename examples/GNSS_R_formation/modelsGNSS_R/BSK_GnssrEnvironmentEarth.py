@@ -18,9 +18,9 @@
 
 import numpy as np
 from Basilisk import __path__
-from Basilisk.simulation import ephemerisConverter, groundLocation, eclipse
+from Basilisk.simulation import ephemerisConverter, groundLocation, eclipse, magneticFieldWMM
 from Basilisk.topLevelModules import pyswice
-from Basilisk.utilities import macros as mc, simIncludeGravBody
+from Basilisk.utilities import macros as mc, simIncludeGravBody, unitTestSupport
 
 bskPath = __path__[0]
 
@@ -45,6 +45,7 @@ class BSKEnvironmentModel:
         self.eclipseObject = eclipse.Eclipse()
 #        self.groundStationTron = groundLocation.GroundLocation()
         self.groundStationSval = groundLocation.GroundLocation()
+        self.magneticField = magneticFieldWMM.MagneticFieldWMM()
 
         # Initialize all modules and write init one-time messages
         self.InitAllEnvObjects()
@@ -55,6 +56,7 @@ class BSKEnvironmentModel:
         SimBase.AddModelToTask(self.envTaskName, self.eclipseObject, 200)
 #        SimBase.AddModelToTask(self.envTaskName, self.groundStationTron, 200)
         SimBase.AddModelToTask(self.envTaskName, self.groundStationSval, 200)
+        SimBase.AddModelToTask(self.envTaskName, self.magneticField, 199)
 
     # ------------------------------------------------------------------------------------------- #
     # These are module-initialization methods
@@ -114,14 +116,28 @@ class BSKEnvironmentModel:
 #        self.groundStationTron.minimumElevation = np.radians(15.)
 #        self.groundStationTron.maximumRange = 1e9
 
-        self.groundStationSval.ModelTag = "SvalbardStation"
+        self.groundStationSval.ModelTag = "KsatSvalbard"
         self.groundStationSval.planetRadius = self.planetRadius
-        self.groundStationSval.specifyLocation(np.radians(78.9275), np.radians(11.8841), 0)  # Svalbard, Norway
-        self.groundStationSval.minimumElevation = np.radians(15.)
+        self.groundStationSval.specifyLocation(np.radians(78.929056), np.radians(11.870703), 32)  # Svalbard, Norway
+        self.groundStationSval.minimumElevation = np.radians(10.)
         self.groundStationSval.maximumRange = 1e9
-    # Global call to initialize every module
+
+    def SetMagneticFieldObject(self):
+        """
+        Specify the magnetic field model to use.
+        """
+        self.magneticField.ModelTag = "WMM"
+        self.magneticField.dataPath = bskPath + '/supportData/MagneticField/'
+        # set epoch date/time message
+        epochMsg = unitTestSupport.timeStringToGregorianUTCMsg("2021 MAY 04 07:47:48.965 (UTC)") # TODO simplify, set once for the entire sim
+        self.magneticField.epochInMsg.subscribeTo(epochMsg)
+        # set the minReach and maxReach values for the WMM
+#        self.magneticField.minReach = -1 # TODO confirm infinit reach? (feasable??)
+#        self.magneticField.maxReach = -1 # TODO confirm infinit reach? (feasable??)
+
     def InitAllEnvObjects(self):
         self.SetGravityBodies()
         self.SetEpochObject()
         self.SetEclipseObject()
         self.SetGroundLocations()
+        self.SetMagneticFieldObject()

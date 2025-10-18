@@ -79,9 +79,9 @@ import BSK_MultiSatPlotting as plt
 
 # Create your own scenario child class
 class scenario_BasicOrbitFormationFlying(BSKSim, BSKScenario):
-    def __init__(self, orbElem, metaData):
-        super(scenario_BasicOrbitFormationFlying, self).__init__(len(orbElem), fswRate=10, dynRate=10, envRate=10)
-        self.name = 'scenario_BasicOrbitFormationFlying'
+    def __init__(self, tleData):
+        super(scenario_BasicOrbitFormationFlying, self).__init__(len(tleData), fswRate=10, dynRate=10, envRate=10)
+        self.name = 'scenario_constellationFromTle'
 
         self.set_EnvModel(BSK_EnvironmentEarth)
 
@@ -100,7 +100,7 @@ class scenario_BasicOrbitFormationFlying(BSKSim, BSKScenario):
         # declare empty containers for orbital elements
         self.oe = []
 
-        self.configure_initial_conditions(orbElem)
+        self.configure_initial_conditions(tleData)
         self.log_outputs()
 
         if vizSupport.vizFound:
@@ -142,24 +142,24 @@ class scenario_BasicOrbitFormationFlying(BSKSim, BSKScenario):
                                                       )
             vizSupport.setInstrumentGuiSetting(viz, showGenericStoragePanel=True)
 
-    def configure_initial_conditions(self, orbElem):
+    def configure_initial_conditions(self, tleData):
         EnvModel = self.get_EnvModel()
         DynModels = self.get_DynModel()
 
         # Configure Dynamics initial conditions
         for i in range(self.numberSpacecraft):
             self.oe.append(orbitalMotion.ClassicElements())
-            self.oe[i].a = orbElem[i].a
+            self.oe[i].a = tleData[i].oe.a
             #self.oe[i].a = 1.1 * EnvModel.planetRadius + 1E5 * (i + 1)  # meters
-            self.oe[i].e = orbElem[i].e
+            self.oe[i].e = tleData[i].oe.e
             #self.oe[i].e = 0.01 + 0.001 * (i)
-            self.oe[i].i = orbElem[i].i
+            self.oe[i].i = tleData[i].oe.i
             #self.oe[i].i = 45.0 * macros.D2R
-            self.oe[i].Omega = orbElem[i].Omega
+            self.oe[i].Omega = tleData[i].oe.Omega
             #self.oe[i].Omega = (48.2 + 5.0 * i) * macros.D2R
-            self.oe[i].omega = orbElem[i].omega
+            self.oe[i].omega = tleData[i].oe.omega
             #self.oe[i].omega = 347.8 * macros.D2R
-            self.oe[i].f = orbElem[i].f
+            self.oe[i].f = tleData[i].oe.f
             #self.oe[i].f = 85.3 * macros.D2R
             rN, vN = orbitalMotion.elem2rv(EnvModel.mu, self.oe[i])
             orbitalMotion.rv2elem(EnvModel.mu, rN, vN)
@@ -236,7 +236,7 @@ def runScenario(scenario):
     scenario.ExecuteSimulation()
 
 
-def run(show_plots,  orbitalElements, metaData, numThreads):
+def run(show_plots,  tleData, numThreads):
     """
     The scenarios can be run with the followings setups parameters:
 
@@ -248,7 +248,7 @@ def run(show_plots,  orbitalElements, metaData, numThreads):
     """
 
     # Configure a scenario in the base simulation
-    TheScenario = scenario_BasicOrbitFormationFlying(orbitalElements, metaData)
+    TheScenario = scenario_BasicOrbitFormationFlying(tleData)
     # This call allocates out the requested number of threads into the simulation
     # Note that unless the user does something further, processes will be assigned
     # in a round-robin fashion to the allocated threads.  If you desire to specify
@@ -263,11 +263,10 @@ def run(show_plots,  orbitalElements, metaData, numThreads):
 
 if __name__ == "__main__":
     # show current path
-    tleFile = "oneWeb.tle" # Options are "Galileo.tle", "GLONAS_operational.tle", "GPS_operational.tle", "BeiDou.tle", "oneWeb.tle", "spacestations.2le"
-    orbElem, metaData = tleHandling.satTLE2Elem(os.path.join(path, "TLE", tleFile))
+    tleFile = "ISS_ZARYA.tle" # Options are "Galileo.tle", "GLONAS_operational.tle", "GPS_operational.tle", "BeiDou.tle", "oneWeb.tle", "spacestations.2le"
+    tleDataClass = tleHandling.satTle2elem(os.path.join(path, "TLE", tleFile))
 
     run(show_plots=True,
-        orbitalElements=orbElem,
-        metaData=metaData,
+        tleData=tleDataClass,
         numThreads=4
         )

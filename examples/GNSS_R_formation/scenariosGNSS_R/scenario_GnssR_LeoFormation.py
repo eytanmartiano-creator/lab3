@@ -138,10 +138,9 @@ spacecraft is plotted per simulation.
 import copy, inspect, math, os, sys
 
 import numpy as np
-#from tleHandling import tleParser
 from Basilisk.architecture import messaging
 # Import utilities
-from Basilisk.utilities import orbitalMotion, macros, vizSupport, RigidBodyKinematics as rbk
+from Basilisk.utilities import orbitalMotion, macros, vizSupport, tleHandling, RigidBodyKinematics as rbk
 
 filename = inspect.getframeinfo(inspect.currentframe()).filename
 path = os.path.dirname(os.path.abspath(filename))
@@ -151,7 +150,7 @@ sys.path.append(path + '/../')
 sys.path.append(os.path.join(path, '..', 'modelsGNSS_R'))
 sys.path.append(os.path.join(path, '..', 'plottingGNSS_R'))
 from BSK_GnssrMaster import BSKSim, BSKScenario
-import BSK_EnvironmentEarth
+import BSK_GnssrEnvironmentEarth
 import BSK_GnssrSatDynamics, BSK_GpsSatDynamics
 import BSK_GnssrSatFsw
 
@@ -160,28 +159,21 @@ import BSK_MultiSatPlotting as plt
 
 # Create your own scenario child class
 class StatKeepingAttPointGnssrFormaton(BSKSim, BSKScenario):
-    def __init__(self, numberSpacecraft, relativeNavigation, gnssConst):
+    def __init__(self, numberSpacecraft, relativeNavigation, txConstTleData):
         super(StatKeepingAttPointGnssrFormaton, self).__init__(
             numberSpacecraft, relativeNavigation=relativeNavigation, fswRate=1, dynRate=1, envRate=1, relNavRate=1)
         self.name = 'StatKeepingAttPointGnssrFormaton'
 
         # Connect the environment, dynamics and FSW classes. It is crucial that these are set in the order specified, as
         # some connects made imply that some modules already exist
-        self.set_EnvModel(BSK_EnvironmentEarth)
+        self.set_EnvModel(BSK_GnssrEnvironmentEarth)
         self.set_DynModel([BSK_GnssrSatDynamics] * numberSpacecraft)
         self.set_FswModel([BSK_GnssrSatFsw] * numberSpacecraft)
 
         # Configure the GNSS constellations
-#        if 'GPS' in gnssConst:
-#            # Read GPS tle-file
-#            gpsTleData =
-#            self.set_DynModel([BSK_GpsSatDynamics] * numberGpsSat)
-#        if 'Galileo' in gnssConst:
-#            self.set_DynModel([BSK_GalileoSatDyn] * numberGalileoSat)
-#        if 'Beidou' in gnssConst:
-#            self.set_DynModel([BSK_BeidouSatDyn] * numberBeidouSat)
-#        if 'Glonass' in gnssConst:
-#            self.set_DynModel([BSK_GlonassSatDyn] * numberGlonassSat)
+#        for constIdx in range(len(txConstTleData)):
+#            # Set GNSS transmitter Dynamics Model
+#            self.set_DynModel(BSK_GpsSatDynamics, modelIndex=constIdx, modelCount=len(txConstTleData))
 
         # declare empty class variables
         self.samplingTime = []
@@ -550,7 +542,7 @@ def runScenario(scenario, relativeNavigation):
     scenario.ExecuteSimulation()
 
 
-def run(showPlots, numberSpacecraft, relativeNavigation, gnssConstellations):
+def run(showPlots, numberSpacecraft, relativeNavigation, txConstTleData):
     """
     The scenarios can be run with the followings setups parameters:
 
@@ -562,7 +554,7 @@ def run(showPlots, numberSpacecraft, relativeNavigation, gnssConstellations):
     """
 
     # Configure a scenario in the base simulation
-    TheScenario = StatKeepingAttPointGnssrFormaton(numberSpacecraft, relativeNavigation, gnssConstellations)
+    TheScenario = StatKeepingAttPointGnssrFormaton(numberSpacecraft, relativeNavigation, txConstTleData)
     runScenario(TheScenario, relativeNavigation)
     figureList = TheScenario.pull_outputs(showPlots, relativeNavigation, 1)
 
@@ -570,8 +562,11 @@ def run(showPlots, numberSpacecraft, relativeNavigation, gnssConstellations):
 
 
 if __name__ == "__main__":
+    # show current path
+    gpsTleData = tleHandling.satTle2elem(os.path.join(path, "TLE", "GPS_operational.tle"))# Options are "Galileo.tle", "GLONAS_operational.tle", "GPS_operational.tle", "BeiDou.tle", "oneWeb.tle"
+
     run(showPlots=True,
         numberSpacecraft=3,
         relativeNavigation=False, # If False, the chief is spacecraft 0; if True, the chief is the barycenter
-        gnssConstellations=['GPS'] # can be any of ['GPS', 'Galileo', 'Beidou', 'Glonass']
+        txConstTleData=[gpsTleData] # can be any of ['GPS', 'Galileo', 'Beidou', 'Glonass']
         )

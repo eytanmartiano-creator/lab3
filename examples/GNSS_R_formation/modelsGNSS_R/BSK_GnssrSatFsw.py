@@ -56,29 +56,29 @@ class BSKFswModels:
         self.processTasksTimeStep = mc.sec2nano(fswRate)
 
         # Create tasks
-#        SimBase.fswProc[spacecraftIndex].addTask(SimBase.CreateNewTask("inertialPointTask" + str(spacecraftIndex),
-#                                                                       self.processTasksTimeStep), 20)
-#        SimBase.fswProc[spacecraftIndex].addTask(SimBase.CreateNewTask("sunPointTask" + str(spacecraftIndex),
-#                                                                       self.processTasksTimeStep), 20)
-#        SimBase.fswProc[spacecraftIndex].addTask(SimBase.CreateNewTask("locPointTask" + str(spacecraftIndex),
-#                                                                       self.processTasksTimeStep), 20)
-#        SimBase.fswProc[spacecraftIndex].addTask(SimBase.CreateNewTask("spacecraftReconfigTask" + str(spacecraftIndex),
-#                                                                       self.processTasksTimeStep), 15)
-#        SimBase.fswProc[spacecraftIndex].addTask(SimBase.CreateNewTask("trackingErrorTask" + str(spacecraftIndex),
-#                                                                       self.processTasksTimeStep), 10)
-#        SimBase.fswProc[spacecraftIndex].addTask(SimBase.CreateNewTask("mrpFeedbackRWsTask" + str(spacecraftIndex),
-#                                                                       self.processTasksTimeStep), 5)
-
         SimBase.fswProc[spacecraftIndex].addTask(SimBase.CreateNewTask("inertialPointTask" + str(spacecraftIndex),
                                                                        self.processTasksTimeStep), 20)
-        SimBase.fswProc[spacecraftIndex].addTask(SimBase.CreateNewTask("Charging" + str(spacecraftIndex),
+        SimBase.fswProc[spacecraftIndex].addTask(SimBase.CreateNewTask("sunPointTask" + str(spacecraftIndex),
                                                                        self.processTasksTimeStep), 20)
-        SimBase.fswProc[spacecraftIndex].addTask(SimBase.CreateNewTask("DataTransferTask" + str(spacecraftIndex),
+        SimBase.fswProc[spacecraftIndex].addTask(SimBase.CreateNewTask("locPointTask" + str(spacecraftIndex),
                                                                        self.processTasksTimeStep), 20)
         SimBase.fswProc[spacecraftIndex].addTask(SimBase.CreateNewTask("spacecraftReconfigTask" + str(spacecraftIndex),
                                                                        self.processTasksTimeStep), 15)
-        SimBase.fswProc[spacecraftIndex].addTask(SimBase.CreateNewTask("GnssR" + str(spacecraftIndex),
+        SimBase.fswProc[spacecraftIndex].addTask(SimBase.CreateNewTask("trackingErrorTask" + str(spacecraftIndex),
                                                                        self.processTasksTimeStep), 10)
+        SimBase.fswProc[spacecraftIndex].addTask(SimBase.CreateNewTask("mrpFeedbackRWsTask" + str(spacecraftIndex),
+                                                                       self.processTasksTimeStep), 5)
+
+#        SimBase.fswProc[spacecraftIndex].addTask(SimBase.CreateNewTask("inertialPointTask" + str(spacecraftIndex),
+#                                                                       self.processTasksTimeStep), 20)
+#        SimBase.fswProc[spacecraftIndex].addTask(SimBase.CreateNewTask("Charging" + str(spacecraftIndex),
+#                                                                       self.processTasksTimeStep), 20)
+#        SimBase.fswProc[spacecraftIndex].addTask(SimBase.CreateNewTask("DataTransferTask" + str(spacecraftIndex),
+#                                                                       self.processTasksTimeStep), 20)
+#        SimBase.fswProc[spacecraftIndex].addTask(SimBase.CreateNewTask("spacecraftReconfigTask" + str(spacecraftIndex),
+#                                                                       self.processTasksTimeStep), 15)
+#        SimBase.fswProc[spacecraftIndex].addTask(SimBase.CreateNewTask("GnssR" + str(spacecraftIndex),
+#                                                                       self.processTasksTimeStep), 10)
 
         # Create module data and module wraps
         self.inertial3DPoint = inertial3D.inertial3D()
