@@ -58,8 +58,8 @@ class BSKDynamicModels:
         self.powerSink = simplePowerSink.SimplePowerSink()
         self.powerMonitor = simpleBattery.SimpleBattery()
         self.fuelTankStateEffector = fuelTank.FuelTank()
-        self.TAM = magnetometer.Magnetometer() # Three Axis Magnetometer (measuring magnetic field)
-#        self.mtbEff = MtbEffector.MtbEffector() # Magnet Torquer
+        self.tam = magnetometer.Magnetometer() # Three Axis Magnetometer (measuring magnetic field)
+        self.mtbEff = MtbEffector.MtbEffector() # Magnet Torquer
 
         self.rwPowerList = []
         for item in range(self.numRW):
@@ -78,8 +78,8 @@ class BSKDynamicModels:
         SimBase.AddModelToTask(self.taskName, self.powerSink, 100)
         SimBase.AddModelToTask(self.taskName, self.powerMonitor, 100)
         SimBase.AddModelToTask(self.taskName, self.fuelTankStateEffector, 100)
-        SimBase.AddModelToTask(self.taskName, self.TAM, 100)
-#        SimBase.AddModelToTask(self.taskName, self.mtbEff, 100)
+        SimBase.AddModelToTask(self.taskName, self.tam, 100)
+        SimBase.AddModelToTask(self.taskName, self.mtbEff, 100)
 
         for item in range(self.numRW):
             SimBase.AddModelToTask(self.taskName, self.rwPowerList[item], 100)
@@ -241,27 +241,27 @@ class BSKDynamicModels:
         for item in range(self.numRW):
             self.powerMonitor.addPowerNodeToModel(self.rwPowerList[item].nodePowerOutMsg)
 
-    def SetTAM(self, SimBase):
+    def SetTam(self, SimBase):
         """Sets up the magnetometer"""
-        self.TAM.ModelTag = "ThreeAxisMagnetometer" + str(self.spacecraftIndex)
-        # specify the optional TAM variables
-        self.TAM.scaleFactor = 1.0
-        self.TAM.senNoiseStd = [0.0,  0.0, 0.0]
+        self.tam.ModelTag = "ThreeAxisMagnetometer" + str(self.spacecraftIndex)
+        # specify the optional tam variables
+        self.tam.scaleFactor = 1.0 # TODO confirm
+        self.tam.senNoiseStd = [0.0,  0.0, 0.0] # TODO confirm
 
         # Add the spacecraft to the magnetic field model
         SimBase.EnvModel.magneticField.addSpacecraftToModel(self.scObject.scStateOutMsg)
-        self.TAM.stateInMsg.subscribeTo(self.scObject.scStateOutMsg) #TODO is this in the right place?
-        self.TAM.magInMsg.subscribeTo(SimBase.EnvModel.magneticField.envOutMsgs[0]) #TODO is this in the right place?
+        self.tam.stateInMsg.subscribeTo(self.scObject.scStateOutMsg)                #TODO is this in the right place?
+        self.tam.magInMsg.subscribeTo(SimBase.EnvModel.magneticField.envOutMsgs[0]) #TODO is this in the right place?
 
-    def setMtbEff(self):
+    def setMtbEff(self, SimBase): # TODO: Is this already 3 orthogonally aligned MTBs?
         """Sets up the magnetorquer"""
         self.mtbEff.ModelTag = "MtbEff" + str(self.spacecraftIndex)
         # Add the the magnetic torquer to the spacecraft
         self.scObject.addDynamicEffector(self.mtbEff)
 
-        mtbMomentumManagementObj
-
-        self.mtbEff.mtbCmdInMsg.subscribeTo(mtbMomentumManagementObj.mtbCmdOutMsg)
+#        self.mtbEff.mtbCmdInMsg.subscribeTo(SimBase.FSWModels[self.spacecraftIndex].mtbMomentumManagement.mtbCmdOutMsg) # TODO: move to FSW?? (ADDED)
+#        self.mtbEff.mtbParamsInMsg.subscribeTo(self.mtbParamsInMsg) # TODO: move to FSW?? (ADDED)
+        self.mtbEff.magInMsg.subscribeTo(SimBase.EnvModel.magneticField.envOutMsgs[0])
 
     # Global call to initialize every module
     def InitAllDynObjects(self, SimBase):
@@ -287,5 +287,5 @@ class BSKDynamicModels:
         self.SetSolarPanel(SimBase)
         self.SetPowerSink()
         self.SetBattery()
-        self.SetTAM(SimBase)
-#        self.setMtbEff()
+        self.SetTam(SimBase)
+        self.setMtbEff(SimBase)

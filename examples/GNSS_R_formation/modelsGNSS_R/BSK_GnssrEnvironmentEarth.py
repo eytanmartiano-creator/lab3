@@ -35,6 +35,7 @@ class BSKEnvironmentModel:
         # Define process name, task name and task time-step
         self.envTaskName = "EnvironmentTask"
         processTasksTimeStep = mc.sec2nano(envRate)
+        epochTimeStr = "2025 OCTOBER 08 15:00:00.000 (UTC)"
 
         # Create task
         SimBase.envProc.addTask(SimBase.CreateNewTask(self.envTaskName, processTasksTimeStep))
@@ -48,7 +49,7 @@ class BSKEnvironmentModel:
         self.magneticField = magneticFieldWMM.MagneticFieldWMM()
 
         # Initialize all modules and write init one-time messages
-        self.InitAllEnvObjects()
+        self.InitAllEnvObjects(epochTimeStr)
 
         # Add modules to environment task
         SimBase.AddModelToTask(self.envTaskName, self.gravFactory.spiceObject, 200)
@@ -61,7 +62,7 @@ class BSKEnvironmentModel:
     # ------------------------------------------------------------------------------------------- #
     # These are module-initialization methods
 
-    def SetGravityBodies(self):
+    def SetGravityBodies(self, epochTimeStr):
         """
         Specify what gravitational bodies to include in the simulation.
         """
@@ -73,9 +74,8 @@ class BSKEnvironmentModel:
         self.planetRadius = self.gravFactory.gravBodies['earth'].radEquator
 
         # Override information with SPICE
-        timeInitString = "2025 OCTOBER 08 15:00:00.000 (UTC)"
         self.gravFactory.createSpiceInterface(bskPath + '/supportData/EphemerisData/',
-                                              timeInitString,
+                                              epochTimeStr,
                                               epochInMsg=True)
         self.gravFactory.spiceObject.zeroBase = 'Earth'
 
@@ -122,22 +122,22 @@ class BSKEnvironmentModel:
         self.groundStationSval.minimumElevation = np.radians(10.)
         self.groundStationSval.maximumRange = 1e9
 
-    def SetMagneticFieldObject(self):
+    def SetMagneticFieldObject(self, epochTimeStr):
         """
         Specify the magnetic field model to use.
         """
         self.magneticField.ModelTag = "WMM"
         self.magneticField.dataPath = bskPath + '/supportData/MagneticField/'
         # set epoch date/time message
-        epochMsg = unitTestSupport.timeStringToGregorianUTCMsg("2021 MAY 04 07:47:48.965 (UTC)") # TODO simplify, set once for the entire sim
+        epochMsg = unitTestSupport.timeStringToGregorianUTCMsg(epochTimeStr)
         self.magneticField.epochInMsg.subscribeTo(epochMsg)
         # set the minReach and maxReach values for the WMM
 #        self.magneticField.minReach = -1 # TODO confirm infinit reach? (feasable??)
 #        self.magneticField.maxReach = -1 # TODO confirm infinit reach? (feasable??)
 
-    def InitAllEnvObjects(self):
-        self.SetGravityBodies()
+    def InitAllEnvObjects(self, epochTimeStr):
+        self.SetGravityBodies(epochTimeStr)
         self.SetEpochObject()
         self.SetEclipseObject()
         self.SetGroundLocations()
-        self.SetMagneticFieldObject()
+        self.SetMagneticFieldObject(epochTimeStr)

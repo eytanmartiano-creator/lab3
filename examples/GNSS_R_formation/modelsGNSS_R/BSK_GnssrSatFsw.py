@@ -27,8 +27,10 @@ from Basilisk.fswAlgorithms import (
     mrpFeedback,
     rwMotorTorque,
     spacecraftReconfig,
+    tamComm,
+    mtbMomentumManagement
 )
-from Basilisk.utilities import deprecated, fswSetupThrusters
+from Basilisk.utilities import fswSetupThrusters
 from Basilisk.utilities import macros as mc
 
 
@@ -102,6 +104,12 @@ class BSKFswModels:
         self.rwMotorTorque = rwMotorTorque.rwMotorTorque()
         self.rwMotorTorque.ModelTag = "rwMotorTorque"
 
+        self.tamComm = tamComm.tamComm()
+        self.tamComm.ModelTag = "tamComm"
+
+        self.mtbMomentumManagement = mtbMomentumManagement.mtbMomentumManagement()
+        self.mtbMomentumManagement.ModelTag = "mtbMomentumManagement"
+
         # create the FSW module gateway messages
         self.setupGatewayMsgs(SimBase)
 
@@ -121,6 +129,10 @@ class BSKFswModels:
 
         SimBase.AddModelToTask("mrpFeedbackRWsTask" + str(spacecraftIndex), self.mrpFeedbackRWs, 7)
         SimBase.AddModelToTask("mrpFeedbackRWsTask" + str(spacecraftIndex), self.rwMotorTorque, 6)
+
+#        SimBase.AddModelToTask("tamCommTask" + str(spacecraftIndex), self.tamComm, 5)
+
+#        SimBase.AddModelToTask("mtbMomentumManagementTask" + str(spacecraftIndex), self.mtbMomentumManagement, 5)
 
         # Create events to be called for triggering GN&C maneuvers
         SimBase.fswProc[spacecraftIndex].disableAllTasks()
@@ -325,6 +337,7 @@ class BSKFswModels:
         """
         Defines the motor torque from the control law.
         """
+        # Make the RW control all three body axes
         controlAxes_B = [1.0, 0.0, 0.0,
                          0.0, 1.0, 0.0,
                          0.0, 0.0, 1.0]
@@ -332,6 +345,31 @@ class BSKFswModels:
         self.rwMotorTorque.controlAxes_B = controlAxes_B
         self.rwMotorTorque.vehControlInMsg.subscribeTo(self.mrpFeedbackRWs.cmdTorqueOutMsg)
         self.rwMotorTorque.rwParamsInMsg.subscribeTo(self.fswRwConfigMsg)
+
+    def setupTamComm(self, SimBase):
+        """
+        Defines the TAM communication module.
+        """
+        self.tamComm.dcm_BS = [1., 0., 0., 0., 1., 0., 0., 0., 1.]
+        self.tamComm.tamInMsg.subscribeTo(SimBase.DynModels[self.spacecraftIndex].tam.tamDataOutMsg)
+#        tamCommLog = self.tamComm.tamOutMsg.recorder(samplingTime) # TODO add logging if needed; Put to the right place
+
+    def setupMtbMomentumManagement(self, SimBase):
+        """
+        Defines the MTB momentum management module.
+        """
+        self.mtbMomentumManagement.wheelSpeedBiases = [0.0, 0.0, 0.0, 0.0] # TODO is this feasible? confirm
+        self.mtbMomentumManagement.cGain = 0.003 # TODO understand what this is
+
+        self.mtbMomentumManagement.rwParamsInMsg.subscribeTo(self.fswRwConfigMsg)
+        self.mtbMomentumManagement.mtbParamsInMsg.subscribeTo(self.mtbParamsInMsg)
+        self.mtbMomentumManagement.tamSensorBodyInMsg.subscribeTo(self.tamComm.tamOutMsg)
+        self.mtbMomentumManagement.rwSpeedsInMsg.subscribeTo(SimBase.DynModels[self.spacecraftIndex].rwStateEffector.rwSpeedOutMsg)
+        self.mtbMomentumManagement.rwMotorTorqueInMsg.subscribeTo(self.rwMotorTorque.rwMotorTorqueOutMsg)
+
+        SimBase.DynModels[self.spacecraftIndex].mtbEff.mtbParamsInMsg.subscribeTo(self.mtbParamsInMsg)
+        SimBase.DynModels[self.spacecraftIndex].mtbEff.mtbCmdInMsg.subscribeTo(self.mtbMomentumManagement.mtbCmdOutMsg)
+#        mtbDipoleCmdsLog = self.mtbMomentumManagement.mtbCmdOutMsg.recorder(samplingTime)
 
     # Global call to initialize every module
     def InitAllFSWObjects(self, SimBase):
@@ -347,12 +385,26 @@ class BSKFswModels:
         self.SetMRPFeedbackRWA(SimBase)
         self.SetSpacecraftOrbitReconfig(SimBase)
         self.SetRWMotorTorque()
+        self.setupTamComm(SimBase)
+        self.setupMtbMomentumManagement(SimBase)
 
     def setupGatewayMsgs(self, SimBase):
         """create C-wrapped gateway messages such that different modules can write to this message
         and provide a common input msg for down-stream modules"""
         self.attRefMsg = messaging.AttRefMsg_C()
         self.attGuidMsg = messaging.AttGuidMsg_C()
+        # TODO move to the right place
+        self.mtbConfigParams = messaging.MTBArrayConfigMsgPayload()
+        self.mtbConfigParams.numMTB = 4 # TODO move to the right place
+        # row major toque bar alignments # TODO move to the right place
+        self.mtbConfigParams.GtMatrix_B = [
+        1., 0., 0., 0.70710678,
+        0., 1., 0., 0.70710678,
+        0., 0., 1., 0.]
+        maxDipole = 0.1
+        self.mtbConfigParams.maxMtbDipoles = [maxDipole]*self.mtbConfigParams.numMTB
+
+        self.mtbParamsInMsg = messaging.MTBArrayConfigMsg()
 
         self.zeroGateWayMsgs()
 
@@ -362,10 +414,17 @@ class BSKFswModels:
         SimBase.DynModels[self.spacecraftIndex].thrusterDynamicEffector.cmdsInMsg.subscribeTo(
             self.spacecraftReconfig.onTimeOutMsg)
 
+        SimBase.DynModels[self.spacecraftIndex].mtbEff.mtbCmdInMsg.subscribeTo(self.mtbMomentumManagement.mtbCmdOutMsg)
+        SimBase.DynModels[self.spacecraftIndex].mtbEff.magInMsg.subscribeTo(SimBase.EnvModel.magneticField.envOutMsgs[0])
+
+        #TODO add MTB command msg connection here when MTB is added to dynamics
+
     def zeroGateWayMsgs(self):
         """Zero all FSW gateway message payloads"""
         self.attRefMsg.write(messaging.AttRefMsgPayload())
         self.attGuidMsg.write(messaging.AttGuidMsgPayload())
+#        self.mtbParamsInMsg.write(self.mtbConfigParams)
+        self.mtbParamsInMsg.write(self.mtbConfigParams)
 
         # Zero all actuator commands
         self.rwMotorTorque.rwMotorTorqueOutMsg.write(messaging.ArrayMotorTorqueMsgPayload())
