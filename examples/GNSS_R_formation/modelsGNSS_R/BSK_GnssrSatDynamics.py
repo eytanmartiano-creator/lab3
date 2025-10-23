@@ -18,6 +18,7 @@
 
 import numpy as np
 from Basilisk import __path__
+from Basilisk.architecture import messaging
 from Basilisk.simulation import (spacecraft, simpleNav, simpleMassProps, reactionWheelStateEffector,
                                  thrusterDynamicEffector, simpleSolarPanel, simplePowerSink, simpleBattery, fuelTank,
                                  ReactionWheelPower, magnetometer, MtbEffector)
@@ -143,12 +144,10 @@ class BSKDynamicModels:
         """
         Defines the RW state effector.
         """
-        # specify RW momentum capacity
-        maxRWMomentum = 50.  # Nms # TODO REMOVE update according to Nano Avionics M16P
-
         # Define orthogonal RW pyramid
         # -- Pointing directions
-        rwElAngle = np.array([40.0, 40.0, 40.0, 40.0]) * mc.D2R # TODO update according to Nano Avionics M16P
+        rwpyramidAngle = np.arccos(np.sqrt(1.0 / 3.0)) * mc.R2D
+        rwElAngle = np.array([rwpyramidAngle, rwpyramidAngle, rwpyramidAngle, rwpyramidAngle]) * mc.D2R # TODO update according to Nano Avionics M16P
         rwAzimuthAngle = np.array([45.0, 135.0, 225.0, 315.0]) * mc.D2R # TODO update according to Nano Avionics M16P
         rwPosVector = [[0.8, 0.8, 1.79070], # TODO update according to Nano Avionics M16P
                        [0.8, -0.8, 1.79070],
@@ -157,10 +156,6 @@ class BSKDynamicModels:
 
         for elAngle, azAngle, posVector in zip(rwElAngle, rwAzimuthAngle, rwPosVector):
             gsHat = (rbk.Mi(-azAngle, 3).dot(rbk.Mi(elAngle, 2))).dot(np.array([1, 0, 0]))
-#            self.rwFactory.create('Honeywell_HR16',
-#                                  gsHat,
-#                                  maxMomentum=maxRWMomentum,
-#                                  rWB_B=posVector)
             self.rwFactory.create('NanoAvionics_RW0',
                                   gsHat,
                                   rWB_B=posVector)
@@ -249,7 +244,6 @@ class BSKDynamicModels:
         self.tam.senNoiseStd = [0.0,  0.0, 0.0] # TODO confirm
 
         # Add the spacecraft to the magnetic field model
-        SimBase.EnvModel.magneticField.addSpacecraftToModel(self.scObject.scStateOutMsg)
         self.tam.stateInMsg.subscribeTo(self.scObject.scStateOutMsg)                #TODO is this in the right place?
         self.tam.magInMsg.subscribeTo(SimBase.EnvModel.magneticField.envOutMsgs[0]) #TODO is this in the right place?
 
@@ -259,8 +253,20 @@ class BSKDynamicModels:
         # Add the the magnetic torquer to the spacecraft
         self.scObject.addDynamicEffector(self.mtbEff)
 
-#        self.mtbEff.mtbCmdInMsg.subscribeTo(SimBase.FSWModels[self.spacecraftIndex].mtbMomentumManagement.mtbCmdOutMsg) # TODO: move to FSW?? (ADDED)
-#        self.mtbEff.mtbParamsInMsg.subscribeTo(self.mtbParamsInMsg) # TODO: move to FSW?? (ADDED)
+        # Connect MTB msgs / setup MTB cofiguration
+        self.mtbConfigParams = messaging.MTBArrayConfigMsgPayload()
+        self.mtbConfigParams.numMTB = 4
+        # row major toque bar alignments
+        self.mtbConfigParams.GtMatrix_B = [
+        1., 0., 0., 0.70710678,
+        0., 1., 0., 0.70710678,
+        0., 0., 1., 0.]
+        maxDipole = 0.1
+        self.mtbConfigParams.maxMtbDipoles = [maxDipole]*self.mtbConfigParams.numMTB
+
+        self.mtbParamsInMsg = messaging.MTBArrayConfigMsg()
+        self.mtbParamsInMsg.write(self.mtbConfigParams) # TODO is this in the right place?
+
         self.mtbEff.magInMsg.subscribeTo(SimBase.EnvModel.magneticField.envOutMsgs[0])
 
     # Global call to initialize every module
