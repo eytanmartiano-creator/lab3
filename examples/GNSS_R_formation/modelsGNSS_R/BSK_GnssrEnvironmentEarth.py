@@ -18,7 +18,7 @@
 
 import numpy as np
 from Basilisk import __path__
-from Basilisk.simulation import ephemerisConverter, groundLocation, eclipse, magneticFieldWMM
+from Basilisk.simulation import ephemerisConverter, groundLocation, eclipse, magneticFieldWMM, exponentialAtmosphere #msisAtmosphere
 from Basilisk.topLevelModules import pyswice
 from Basilisk.utilities import macros as mc, simIncludeGravBody, unitTestSupport
 

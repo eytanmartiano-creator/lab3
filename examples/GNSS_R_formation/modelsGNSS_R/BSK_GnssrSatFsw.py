@@ -52,6 +52,7 @@ class BSKFswModels:
         self.attRefMsg = None
         self.attGuidMsg = None
         self.cmdRwMotorMsg = None
+        self.mtbParamsInMsg = None
 
         # Define process name and default time-step for all FSW tasks defined later on
         self.processName = SimBase.FSWProcessName[spacecraftIndex]
@@ -70,6 +71,8 @@ class BSKFswModels:
                                                                        self.processTasksTimeStep), 10)
         SimBase.fswProc[spacecraftIndex].addTask(SimBase.CreateNewTask("mrpFeedbackRWsTask" + str(spacecraftIndex),
                                                                        self.processTasksTimeStep), 5)
+        SimBase.fswProc[spacecraftIndex].addTask(SimBase.CreateNewTask("rwMomentumDumpTask" + str(spacecraftIndex),
+                                                                          self.processTasksTimeStep), 5)
         SimBase.fswProc[spacecraftIndex].addTask(SimBase.CreateNewTask("GnssR" + str(spacecraftIndex),
                                                                        self.processTasksTimeStep), 10)
         SimBase.fswProc[spacecraftIndex].addTask(SimBase.CreateNewTask("DataTransferTask" + str(spacecraftIndex),
@@ -134,9 +137,8 @@ class BSKFswModels:
         SimBase.AddModelToTask("mrpFeedbackRWsTask" + str(spacecraftIndex), self.mrpFeedbackRWs, 7)
         SimBase.AddModelToTask("mrpFeedbackRWsTask" + str(spacecraftIndex), self.rwMotorTorque, 6)
 
-#        SimBase.AddModelToTask("tamCommTask" + str(spacecraftIndex), self.tamComm, 5)
-
-#        SimBase.AddModelToTask("mtbMomentumManagementTask" + str(spacecraftIndex), self.mtbMomentumManagement, 5)
+        SimBase.AddModelToTask("rwMomentumDumpTask" + str(spacecraftIndex), self.mtbMomentumManagement, 5)
+        SimBase.AddModelToTask("rwMomentumDumpTask" + str(spacecraftIndex), self.tamComm, 5)
 
 #        SimBase.AddModelToTask("GnssR" + str(spacecraftIndex), self.gnssrSensing, 9)
 
@@ -348,6 +350,13 @@ class BSKFswModels:
             fswSetupThrusters.create(loc_B_tmp, dir_B_tmp, th.MaxThrust)
         self.fswThrusterConfigMsg = fswSetupThrusters.writeConfigMessage()
 
+    def SetMtbConfigMsg(self, SimBase):
+        """
+        Imports the MTB configuration information.
+        """
+        # Configure MTB exactly as it is in the Dynamics
+        self.mtbParamsInMsg = SimBase.DynModels[self.spacecraftIndex].mtbParamsInMsg
+
     def SetRWMotorTorque(self):
         """
         Defines the motor torque from the control law.
@@ -365,7 +374,9 @@ class BSKFswModels:
         """
         Defines the TAM communication module.
         """
-        self.tamComm.dcm_BS = [1., 0., 0., 0., 1., 0., 0., 0., 1.]
+        self.tamComm.dcm_BS = [1., 0., 0.,
+                               0., 1., 0.,
+                               0., 0., 1.]
         self.tamComm.tamInMsg.subscribeTo(
             SimBase.DynModels[self.spacecraftIndex].tam.tamDataOutMsg)
 #        tamCommLog = self.tamComm.tamOutMsg.recorder(samplingTime) # TODO add logging if needed; Put to the right place
@@ -393,12 +404,15 @@ class BSKFswModels:
         """
         Initializes all FSW objects.
         """
+        # Get configuration messages from the Dynamics modules
+        self.SetRWConfigMsg(SimBase)
+        self.SetThrustersConfigMsg(SimBase)
+        self.SetMtbConfigMsg(SimBase)
+        # Initialize all modules
         self.SetInertial3DPointGuidance()
         self.SetSolarChargingGuidance(SimBase)
         self.SetLocationPointGuidance(SimBase)
         self.SetAttitudeTrackingError(SimBase)
-        self.SetRWConfigMsg(SimBase)
-        self.SetThrustersConfigMsg(SimBase)
         self.SetMRPFeedbackRWA(SimBase)
         self.SetRWMotorTorque()
         self.SetSpacecraftOrbitReconfig(SimBase)
@@ -410,7 +424,6 @@ class BSKFswModels:
         and provide a common input msg for down-stream modules"""
         self.attRefMsg = messaging.AttRefMsg_C()
         self.attGuidMsg = messaging.AttGuidMsg_C()
-        self.mtbParamsInMsg = messaging.MTBArrayConfigMsg()
 
         self.zeroGateWayMsgs()
 
@@ -418,7 +431,7 @@ class BSKFswModels:
         SimBase.DynModels[self.spacecraftIndex].rwStateEffector.rwMotorCmdInMsg.subscribeTo(
             self.rwMotorTorque.rwMotorTorqueOutMsg)
         SimBase.DynModels[self.spacecraftIndex].thrusterDynamicEffector.cmdsInMsg.subscribeTo(
-            self.spacecraftReconfig.onTimeOutMsg) # TODO what is the "on Time Out Msg"?
+            self.spacecraftReconfig.onTimeOutMsg) #                             TODO what is the "on Time Out Msg"?
         SimBase.DynModels[self.spacecraftIndex].mtbEff.mtbCmdInMsg.subscribeTo(
             self.mtbMomentumManagement.mtbCmdOutMsg)
 
@@ -426,7 +439,6 @@ class BSKFswModels:
         """Zero all FSW gateway message payloads"""
         self.attRefMsg.write(messaging.AttRefMsgPayload())
         self.attGuidMsg.write(messaging.AttGuidMsgPayload())
-        self.mtbParamsInMsg.write(messaging.MTBArrayConfigMsgPayload())
 
         # Zero all actuator commands
         self.rwMotorTorque.rwMotorTorqueOutMsg.write(messaging.ArrayMotorTorqueMsgPayload())

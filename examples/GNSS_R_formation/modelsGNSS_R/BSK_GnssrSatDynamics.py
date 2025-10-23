@@ -38,6 +38,7 @@ class BSKDynamicModels:
         self.numRW = 4
         self.numThr = None
         self.tankModel = None
+        self.mtbConfigParams = None
         self.spacecraftIndex = spacecraftIndex
 
         # Define process name, task name and task time-step
@@ -265,7 +266,7 @@ class BSKDynamicModels:
         self.mtbConfigParams.maxMtbDipoles = [maxDipole]*self.mtbConfigParams.numMTB
 
         self.mtbParamsInMsg = messaging.MTBArrayConfigMsg()
-        self.mtbParamsInMsg.write(self.mtbConfigParams) # TODO is this in the right place?
+        self.mtbParamsInMsg.write(self.mtbConfigParams) # TODO is this in the right place? (moved to FSW)
 
         self.mtbEff.magInMsg.subscribeTo(SimBase.EnvModel.magneticField.envOutMsgs[0])
 
