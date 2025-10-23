@@ -47,6 +47,7 @@ class BSKEnvironmentModel:
 #        self.groundStationTron = groundLocation.GroundLocation()
         self.groundStationSval = groundLocation.GroundLocation()
         self.magneticField = magneticFieldWMM.MagneticFieldWMM()
+        self.atmosphere = exponentialAtmosphere.ExponentialAtmosphere()
 
         # Initialize all modules and write init one-time messages
         self.InitAllEnvObjects(epochTimeStr)
@@ -58,6 +59,7 @@ class BSKEnvironmentModel:
 #        SimBase.AddModelToTask(self.envTaskName, self.groundStationTron, 200)
         SimBase.AddModelToTask(self.envTaskName, self.groundStationSval, 200)
         SimBase.AddModelToTask(self.envTaskName, self.magneticField, 199)
+        SimBase.AddModelToTask(self.envTaskName, self.atmosphere, 199)
 
     # ------------------------------------------------------------------------------------------- #
     # These are module-initialization methods
@@ -135,9 +137,16 @@ class BSKEnvironmentModel:
 #        self.magneticField.minReach = -1 # TODO confirm infinit reach? (feasable??)
 #        self.magneticField.maxReach = -1 # TODO confirm infinit reach? (feasable??)
 
+    def SetAtmosphereObject(self):
+        """
+        Specify the atmosphere model to use.
+        """
+        self.atmosphere.ModelTag = "ExpAtmo"
+
     def InitAllEnvObjects(self, epochTimeStr):
         self.SetGravityBodies(epochTimeStr)
         self.SetEpochObject()
         self.SetEclipseObject()
         self.SetGroundLocations()
         self.SetMagneticFieldObject(epochTimeStr)
+        self.SetAtmosphereObject()

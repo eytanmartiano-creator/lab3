@@ -21,7 +21,7 @@ from Basilisk import __path__
 from Basilisk.architecture import messaging
 from Basilisk.simulation import (spacecraft, simpleNav, simpleMassProps, reactionWheelStateEffector,
                                  thrusterDynamicEffector, simpleSolarPanel, simplePowerSink, simpleBattery, fuelTank,
-                                 ReactionWheelPower, magnetometer, MtbEffector)
+                                 ReactionWheelPower, magnetometer, MtbEffector, dragDynamicEffector)
 from Basilisk.utilities import (macros as mc, unitTestSupport as sp, RigidBodyKinematics as rbk,
                                 simIncludeRW, simIncludeThruster)
 
@@ -62,6 +62,7 @@ class BSKDynamicModels:
         self.fuelTankStateEffector = fuelTank.FuelTank()
         self.tam = magnetometer.Magnetometer() # Three Axis Magnetometer (measuring magnetic field)
         self.mtbEff = MtbEffector.MtbEffector() # Magnet Torquer
+        self.dragEff = dragDynamicEffector.DragDynamicEffector()
 
         self.rwPowerList = []
         for item in range(self.numRW):
@@ -82,6 +83,7 @@ class BSKDynamicModels:
         SimBase.AddModelToTask(self.taskName, self.fuelTankStateEffector, 100)
         SimBase.AddModelToTask(self.taskName, self.tam, 100)
         SimBase.AddModelToTask(self.taskName, self.mtbEff, 100)
+        SimBase.AddModelToTask(self.taskName, self.dragEff, 100)
 
         for item in range(self.numRW):
             SimBase.AddModelToTask(self.taskName, self.rwPowerList[item], 100)
@@ -248,7 +250,7 @@ class BSKDynamicModels:
         self.tam.stateInMsg.subscribeTo(self.scObject.scStateOutMsg)                #TODO is this in the right place?
         self.tam.magInMsg.subscribeTo(SimBase.EnvModel.magneticField.envOutMsgs[0]) #TODO is this in the right place?
 
-    def setMtbEff(self, SimBase): # TODO: Is this already 3 orthogonally aligned MTBs?
+    def SetMtbEffector(self, SimBase): # TODO: Is this already 3 orthogonally aligned MTBs?
         """Sets up the magnetorquer"""
         self.mtbEff.ModelTag = "MtbEff" + str(self.spacecraftIndex)
         # Add the the magnetic torquer to the spacecraft
@@ -270,6 +272,26 @@ class BSKDynamicModels:
 
         self.mtbEff.magInMsg.subscribeTo(SimBase.EnvModel.magneticField.envOutMsgs[0])
 
+    def SetDragEffector(self, SimBase):
+        """Sets up the drag force effector"""
+        self.dragEff.ModelTag = "DragEff"
+        projArea = 10.0  # drag area in m^2 # TODO update according to Nano Avionics M16P
+        dragCoeff = 2.2  # drag coefficient # TODO update according to Nano Avionics M16P
+
+        self.dragEff.coreParams.projectedArea = projArea
+        self.dragEff.coreParams.dragCoeff = dragCoeff
+
+        # Add spacecraft to the Atmosphere model
+        SimBase.EnvModel.atmosphere.addSpacecraftToModel(self.scObject.scStateOutMsg)
+
+        # Add the drag effector to the spacecraft
+        self.scObject.addDynamicEffector(self.dragEff)
+
+        # Connect the drag effector to the atmosphere model
+        self.dragEff.atmoDensInMsg.subscribeTo(SimBase.EnvModel.atmosphere.envOutMsgs[0])
+
+        # Force logging (optional)
+        # forceLog = dragEffector.logger("forceExternal_B", samplingTime)
     # Global call to initialize every module
     def InitAllDynObjects(self, SimBase):
         """
@@ -295,4 +317,5 @@ class BSKDynamicModels:
         self.SetPowerSink()
         self.SetBattery()
         self.SetTam(SimBase)
-        self.setMtbEff(SimBase)
+        self.SetMtbEffector(SimBase)
+        self.SetDragEffector(SimBase)
