@@ -95,11 +95,24 @@ class BSKDynamicModels:
         """
         Defines the spacecraft object properties.
         """
+        self.l_cube = 0.1  # m - length of cubesat side (10 cm)
+        m_solar = 5.0  # kg - mass of solar panels (structure + solarCells + GNSS-R antennas) | Based on NanoAvionics M12P
         self.scObject.ModelTag = "sat-" + str(self.spacecraftIndex)
-        self.I_sc = [900., 0., 0., #TODO update according to Nano Avionics M16P
-                     0., 800., 0.,
-                     0., 0., 600.]
-        self.scObject.hub.mHub = 36.0  # kg - spacecraft mass | Based on NanoAvionics M16P max spacecraft mass
+        self.scObject.hub.mHub = 36.0  # kg - spacecraft mass | Based on NanoAvionics M12P max spacecraft mass
+        #Calculate the inertia tensor assuming a cuboid with 2 solar panels attached (NanoAvionics M12P, mass homogeneously distributed)
+        Ix = 1/12 * (self.scObject.hub.mHub - 2*m_solar) * ((2*self.l_cube)**2 + (2*self.l_cube)**2) \
+                        + 1/12 * m_solar * (2*self.l_cube)**2*2 \
+                        +(np.sqrt((2*self.l_cube)**2 + self.l_cube**2))*m_solar *2  # kg*m^2 - spacecraft inertia about x-axis | Based on NanoAvionics M12P
+        Iy = 1/12 * (self.scObject.hub.mHub - 2*m_solar) * ((2*self.l_cube)**2 + (3*self.l_cube)**2) \
+                        + 1/12 * m_solar * (3*self.l_cube)**2*2 \
+                        + self.l_cube**2 * m_solar *2  # kg*m^2 - spacecraft inertia about y-axis | Based on NanoAvionics M12P
+        Iz = 1/12 * (self.scObject.hub.mHub - 2*m_solar) * ((2*self.l_cube)**2 + (3*self.l_cube)**2) \
+                        + 1/12 * m_solar * ((2*self.l_cube)**2 + (3*self.l_cube)**2)  \
+                            +(2*self.l_cube)**2 * m_solar*2  # kg*m^2 - spacecraft inertia about z-axis | Based on NanoAvionics M12P
+        self.I_sc = [Ix, 0., 0.,
+                     0., Iy, 0.,
+                     0., 0., Iz]
+
         self.scObject.hub.r_BcB_B = [[0.0], [0.0], [0.0]]  # m - position vector of body-fixed point B relative to CM
         self.scObject.hub.IHubPntBc_B = sp.np2EigenMatrix3d(self.I_sc)
 
@@ -150,9 +163,9 @@ class BSKDynamicModels:
         # Define orthogonal RW pyramid
         # -- Pointing directions
         rwpyramidAngle = np.arccos(np.sqrt(1.0 / 3.0)) * mc.R2D
-        rwElAngle = np.array([rwpyramidAngle, rwpyramidAngle, rwpyramidAngle, rwpyramidAngle]) * mc.D2R # TODO update according to Nano Avionics M16P
-        rwAzimuthAngle = np.array([45.0, 135.0, 225.0, 315.0]) * mc.D2R # TODO update according to Nano Avionics M16P
-        rwPosVector = [[0.8, 0.8, 1.79070], # TODO update according to Nano Avionics M16P
+        rwElAngle = np.array([rwpyramidAngle, rwpyramidAngle, rwpyramidAngle, rwpyramidAngle]) * mc.D2R # TODO update according to Nano Avionics M12P
+        rwAzimuthAngle = np.array([45.0, 135.0, 225.0, 315.0]) * mc.D2R # TODO update according to Nano Avionics M12P
+        rwPosVector = [[0.8, 0.8, 1.79070], # TODO update according to Nano Avionics M12P
                        [0.8, -0.8, 1.79070],
                        [-0.8, -0.8, 1.79070],
                        [-0.8, 0.8, 1.79070]]
@@ -175,7 +188,7 @@ class BSKDynamicModels:
 
         # create the thruster devices by specifying the thruster type and its location and direction
         for pos_B, dir_B in zip(location, direction):
-            self.thrusterFactory.create('MOOG_Monarc_90HT', pos_B, dir_B, useMinPulseTime=False)  #TODO update to match Nano Avionics M16P -> ENPULSION IFM Nano thruster
+            self.thrusterFactory.create('MOOG_Monarc_90HT', pos_B, dir_B, useMinPulseTime=False)  #TODO update to match Nano Avionics M12P -> ENPULSION IFM Nano thruster
 
         self.numThr = self.thrusterFactory.getNumOfDevices()
 
@@ -187,7 +200,7 @@ class BSKDynamicModels:
         Defines the fuel tank for the thrusters.
         """
         # Define the tank
-        self.tankModel = fuelTank.FuelTankModelUniformBurn() # TODO update to match NanoAvionics M16P -> check if this is the right tank model
+        self.tankModel = fuelTank.FuelTankModelUniformBurn() # TODO update to match NanoAvionics M12P -> check if this is the right tank model
         self.fuelTankStateEffector.setTankModel(self.tankModel)
         self.tankModel.propMassInit = 50.0
         self.tankModel.maxFuelMass = 75.0
@@ -206,7 +219,7 @@ class BSKDynamicModels:
             self.rwPowerList[item].ModelTag = self.scObject.ModelTag + "RWPower" + str(item)
             self.rwPowerList[item].basePowerNeed = 0.045  # baseline power draw, Watt # TODO Question: Is this idle power?
             self.rwPowerList[item].rwStateInMsg.subscribeTo(self.rwStateEffector.rwOutMsgs[item])
-            self.rwPowerList[item].mechToElecEfficiency = 0.5 # TODO What is this? update according to Nano Avionics M16P
+            self.rwPowerList[item].mechToElecEfficiency = 0.5 # TODO What is this? update according to Nano Avionics M12P
 
     def SetSolarPanel(self, SimBase):
         """Sets the solar panel"""
@@ -216,7 +229,7 @@ class BSKDynamicModels:
         self.solarPanel.sunInMsg.subscribeTo(SimBase.EnvModel.gravFactory.spiceObject.planetStateOutMsgs[SimBase.EnvModel.gravBodyList.index('sun')])
         self.solarPanelAxis = [0, 0, -1]
         self.solarPanel.setPanelParameters(self.solarPanelAxis,  # panel normal vector in the body frame
-                                           0.4 * 0.6,  # area, m^2 # Solar pannel area of NanoAvionics M16P
+                                           2*self.l_cube * 3*self.l_cube * 3,  # area, m^2 # Solar pannel area of NanoAvionics M12P
                                            0.295)  # efficiency according to NanoAvionics GaAs Solar Panels
 
     def SetPowerSink(self):
@@ -275,8 +288,8 @@ class BSKDynamicModels:
     def SetDragEffector(self, SimBase):
         """Sets up the drag force effector"""
         self.dragEff.ModelTag = "DragEff"
-        projArea = 10.0  # drag area in m^2 # TODO update according to Nano Avionics M16P
-        dragCoeff = 2.2  # drag coefficient # TODO update according to Nano Avionics M16P
+        projArea = 2*self.l_cube * 3*self.l_cube * 3  # drag area in m^2 # TODO update according to Nano Avionics M12P
+        dragCoeff = 2.1  # drag coefficient # TODO update according to Nano Avionics M12P (drag coeff for a "box")
 
         self.dragEff.coreParams.projectedArea = projArea
         self.dragEff.coreParams.dragCoeff = dragCoeff
