@@ -18,6 +18,8 @@
  */
 #include <stdint.h>
 
+#include <stdint.h>
+
 #ifndef antennaOutMsg_H
 #define antennaOutMsg_H
 

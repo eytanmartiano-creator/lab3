@@ -157,7 +157,7 @@ public:
 
 private:
     char antennaID[20];                          //!< --      Antenna identifier
-    AntennaTypes::EnvironmentType environment;   //!< [-]     Antenna environment of antenna 0: space, 2: ground
+    AntennaTypes::EnvironmentType  environment;  //!< [-]     Antenna environment of antenna 0: space, 2: ground
     AntennaTypes::AntennaStateEnum antennaState; //!< [-]     Antenna state: 0: off, 1: Rx, 2: Tx, 3: RxTx
     double frequency;                            //!< [Hz]    Antenna operating frequency (center frequency)
     double B;                                    //!< [Hz]    Antenna bandwidth
