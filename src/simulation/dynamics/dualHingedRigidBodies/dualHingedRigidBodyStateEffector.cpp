@@ -287,14 +287,19 @@ void DualHingedRigidBodyStateEffector::updateContributions(double integTime, Bac
     }
 
     // - Define gravity terms
-    Eigen::Vector3d gravTorquePan1PntH1 = -this->d1*this->sHat11_P.cross(this->mass1*g_P);
-    Eigen::Vector3d gravForcePan2 = this->mass2*g_P;
-    Eigen::Vector3d gravTorquePan2PntH2 = -this->d2*this->sHat21_P.cross(this->mass2*g_P);
+    Eigen::Vector3d gravTorquePan1PntH1_P = -this->d1*this->sHat11_P.cross(this->mass1*g_P);
+    Eigen::Vector3d gravForcePanH2_P = this->mass2*g_P;
+    Eigen::Vector3d gravTorquePan2PntH2_P = -this->d2*this->sHat21_P.cross(this->mass2*g_P);
 
     // - Sum of forces and torques
-    Eigen::Vector3d externalForce2 = gravForcePan2 + attBodyForce_H2;
-    Eigen::Vector3d externalTorque1 = gravTorquePan1PntH1 + attBodyTorquePntS1_H1;
-    Eigen::Vector3d externalTorque2 = gravTorquePan2PntH2 + attBodyTorquePntS2_H2;
+    Eigen::Vector3d externalForce_P2 = gravForcePanH2_P + attBodyForce_H2; // TODO: rotate into same frame 
+    Eigen::Vector3d externalTorque_P1 = gravTorquePan1PntH1_P + (this->dcm_H1P.transpose() * attBodyTorquePntS1_H1);
+    Eigen::Vector3d externalTorque_P2 = gravTorquePan2PntH2_P + attBodyTorquePntS2_H2; // TODO: rotate into same frame 
+
+    // - Rotate into S frame
+    Eigen::Vector3d externalForce_S2 = dcm_S2P * externalForce_P2;
+    Eigen::Vector3d externalTorque_S1 = dcm_S1P * externalTorque_P1;
+    Eigen::Vector3d externalTorque_S2 = dcm_S2P * externalTorque_P2;
 
     // - Define omegaBN_S
     this->omega_BN_B = omega_BN_B;
@@ -318,12 +323,12 @@ void DualHingedRigidBodyStateEffector::updateContributions(double integTime, Bac
     this->matrixGDHRB.row(1) = -(this->IPntS2_S2(1,1)*this->sHat22_P.transpose() - this->mass2*this->d2*this->sHat23_P.transpose()*this->rTildeS2P_P);
 
     this->vectorVDHRB(0) =  -(this->IPntS1_S1(0,0) - this->IPntS1_S1(2,2))*this->omega_PN_S1(2)*this->omega_PN_S1(0)
-                            + this->u1 - this->k1*this->theta1 - this->c1*this->theta1Dot + this->k2*this->theta2 + this->c2*this->theta2Dot + this->sHat12_P.dot(externalTorque1) + this->l1*this->sHat13_P.dot(externalForce2) -
+                            + this->u1 - this->k1*this->theta1 - this->c1*this->theta1Dot + this->k2*this->theta2 + this->c2*this->theta2Dot + this->sHat12_P.dot(externalTorque_S1) + this->l1*this->sHat13_P.dot(externalForce_S2) -
                             this->mass1*this->d1*this->sHat13_P.transpose()*(2*this->omegaTildePNLoc_P*this->rPrimeS1P_P + this->omegaTildePNLoc_P*this->omegaTildePNLoc_P*this->r_S1P_P)
                             - this->mass2*this->l1*this->sHat13_P.transpose()*(2*this->omegaTildePNLoc_P*this->rPrimeS2P_P + this->omegaTildePNLoc_P*this->omegaTildePNLoc_P*this->r_S2P_P + this->l1*this->theta1Dot*this->theta1Dot*this->sHat11_P + this->d2*(this->theta1Dot + this->theta2Dot)*(this->theta1Dot + this->theta2Dot)*this->sHat21_P);
 
     this->vectorVDHRB(1) =  -(this->IPntS2_S2(0,0) - this->IPntS2_S2(2,2))*this->omega_PN_S2(2)*this->omega_PN_S2(0)
-                            + this->u2 - this->k2*this->theta2 - this->c2*this->theta2Dot + this->sHat22_P.dot(externalTorque2) - this->mass2*this->d2*this->sHat23_P.transpose()*(2*this->omegaTildePNLoc_P*this->rPrimeS2P_P + this->omegaTildePNLoc_P*this->omegaTildePNLoc_P*this->r_S2P_P + this->l1*this->theta1Dot*this->theta1Dot*this->sHat11_P);
+                            + this->u2 - this->k2*this->theta2 - this->c2*this->theta2Dot + this->sHat22_P.dot(externalTorque_S2) - this->mass2*this->d2*this->sHat23_P.transpose()*(2*this->omegaTildePNLoc_P*this->rPrimeS2P_P + this->omegaTildePNLoc_P*this->omegaTildePNLoc_P*this->r_S2P_P + this->l1*this->theta1Dot*this->theta1Dot*this->sHat11_P);
 
     // - Start defining them good old contributions - start with translation
     // - For documentation on contributions see Allard, Diaz, Schaub flex/slosh paper
