@@ -733,10 +733,16 @@ def setup_dualHingedRigidBodies():
     dcm_S1H1 = rbk.euler2(hingedBody.theta1Init)
     dcm_S2H1 = rbk.euler2(hingedBody.theta2Init) @ dcm_S1H1
     s1_hat = np.array([[-1.0],[0.0],[0.0]])
+    # mr_ScB_B = -((hingedBody.r_H1B_B + np.transpose(hingedBody.dcm_H1B) @
+    #             np.transpose(dcm_S1H1) @ (hingedBody.d1 * s1_hat)) * hingedBody.mass1 +
+    #             (hingedBody.r_H1B_B + np.transpose(hingedBody.dcm_H1B) @ (hingedBody.l1 *
+    #             s1_hat + np.transpose(dcm_S2H1) @ (hingedBody.d2 * s1_hat))) * hingedBody.mass2)
+
     mr_ScB_B = -((hingedBody.r_H1B_B + np.transpose(hingedBody.dcm_H1B) @
-                np.transpose(dcm_S1H1) @ (hingedBody.d1 * s1_hat)) * hingedBody.mass1 +
-                (hingedBody.r_H1B_B + np.transpose(hingedBody.dcm_H1B) @ (hingedBody.l1 *
-                s1_hat + np.transpose(dcm_S2H1) @ (hingedBody.d2 * s1_hat))) * hingedBody.mass2)
+                (hingedBody.d1 * s1_hat)) * hingedBody.mass1 + (hingedBody.r_H1B_B +
+                np.transpose(hingedBody.dcm_H1B) @ ((hingedBody.l1 * s1_hat) +
+                np.transpose(dcm_S2H1) @ (hingedBody.d2 * s1_hat)))   # dcm_S2H1??
+                * hingedBody.mass2)
 
     stateEffProps = stateEfectorProperties()
     stateEffProps.totalMass = hingedBody.mass1 + hingedBody.mass2
