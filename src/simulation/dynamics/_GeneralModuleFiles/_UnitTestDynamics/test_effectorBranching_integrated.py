@@ -370,8 +370,8 @@ def effectorBranchingIntegratedTest(show_plots, stateEffector, isParent, dynamic
     if stateEffector in ["hingedRigidBodies", "dualHingedRigidBodies", "nHingedRigidBodies"]:
         r_ScN_N_log = np.zeros_like(inertialPropLog.r_BN_N)
         for i in range(len(inertialPropLog.sigma_BN)):
-            q_i = inertialPropLog.sigma_BN[i, :]  # MRP at timestep i
-            dcm_NP = np.transpose(rbk.MRP2C(q_i))
+            sigmai_SN = inertialPropLog.sigma_BN[i, :]  # MRP at timestep i and S is the parent frame not B
+            dcm_NP = np.transpose(rbk.MRP2C(sigmai_SN)) # S is parent so switching notation to P
             r_ScN_N_log[i, :] = inertialPropLog.r_BN_N[i, :] + (dcm_NP @ stateEffProps.r_PcP_P).flatten()
     else:
         r_ScN_N_log = inertialPropLog.r_BN_N
@@ -733,16 +733,10 @@ def setup_dualHingedRigidBodies():
     dcm_S1H1 = rbk.euler2(hingedBody.theta1Init)
     dcm_S2H1 = rbk.euler2(hingedBody.theta2Init) @ dcm_S1H1
     s1_hat = np.array([[-1.0],[0.0],[0.0]])
-    # mr_ScB_B = -((hingedBody.r_H1B_B + np.transpose(hingedBody.dcm_H1B) @
-    #             np.transpose(dcm_S1H1) @ (hingedBody.d1 * s1_hat)) * hingedBody.mass1 +
-    #             (hingedBody.r_H1B_B + np.transpose(hingedBody.dcm_H1B) @ (hingedBody.l1 *
-    #             s1_hat + np.transpose(dcm_S2H1) @ (hingedBody.d2 * s1_hat))) * hingedBody.mass2)
-
     mr_ScB_B = -((hingedBody.r_H1B_B + np.transpose(hingedBody.dcm_H1B) @
-                (hingedBody.d1 * s1_hat)) * hingedBody.mass1 + (hingedBody.r_H1B_B +
-                np.transpose(hingedBody.dcm_H1B) @ ((hingedBody.l1 * s1_hat) +
-                np.transpose(dcm_S2H1) @ (hingedBody.d2 * s1_hat)))   # dcm_S2H1??
-                * hingedBody.mass2)
+                np.transpose(dcm_S1H1) @ (hingedBody.d1 * s1_hat)) * hingedBody.mass1 +
+                (hingedBody.r_H1B_B + np.transpose(hingedBody.dcm_H1B) @ (hingedBody.l1 *
+                s1_hat + np.transpose(dcm_S2H1) @ (hingedBody.d2 * s1_hat))) * hingedBody.mass2)
 
     stateEffProps = stateEfectorProperties()
     stateEffProps.totalMass = hingedBody.mass1 + hingedBody.mass2
