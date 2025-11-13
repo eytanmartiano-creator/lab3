@@ -291,14 +291,9 @@ void DualHingedRigidBodyStateEffector::updateContributions(double integTime, Bac
     Eigen::Vector3d gravTorquePan2PntH2_P = -this->d2 * this->sHat21_P.cross(this->mass2 * g_P);
 
     // - Sum of forces and torques
-    Eigen::Vector3d externalForce_P2 = gravForcePan2_P + (this->dcm_S2P.transpose() * attBodyForce_S2);
-    Eigen::Vector3d externalTorque_P1 = gravTorquePan1PntH1_P + (this->dcm_S1P.transpose() * attBodyTorquePntS1_S1);
-    Eigen::Vector3d externalTorque_P2 = gravTorquePan2PntH2_P + (this->dcm_S2P.transpose() * attBodyTorquePntS2_S2);
-
-    // - Rotate into S frame
-    Eigen::Vector3d externalForce_S2 = dcm_S2P * externalForce_P2;
-    Eigen::Vector3d externalTorque_S1 = dcm_S1P * externalTorque_P1;
-    Eigen::Vector3d externalTorque_S2 = dcm_S2P * externalTorque_P2;
+    Eigen::Vector3d externalForce_S2 = (this->dcm_S2P * gravForcePan2_P) + attBodyForce_S2;
+    Eigen::Vector3d externalTorque_S1 = (this->dcm_S1P * gravTorquePan1PntH1_P) + attBodyTorquePntS1_S1;
+    Eigen::Vector3d externalTorque_S2 = (this->dcm_S2P * gravTorquePan2PntH2_P) + attBodyTorquePntS2_S2;
 
     // - Define omegaBN_S
     this->omega_BN_B = omega_BN_B;
