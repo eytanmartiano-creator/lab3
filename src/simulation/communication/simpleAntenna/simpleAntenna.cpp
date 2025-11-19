@@ -14,7 +14,6 @@
  WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN AN
  ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF
  OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
-
 */
 
 #include <iostream>
@@ -195,6 +194,12 @@ double SimpleAntenna::calculateTsky()
             // 1: Calculate how much (solid angle) of the antenna FOV is occupied by celestial body(s)
             // 2: Get the temperature of the celestial body(s) (from spice or constant?)
             // 3: Intgrate of the FOV to get T_sky
+
+            // NOTE: Get the flux density S(f) from spice for more accurate calculation
+            //       Haslam map at 408 MHz can be used to estimate sky background radiation
+            //       S(f) = S_408MHz * (f / 408e6)^-beta  [Jy]  (typical spectral index 0.7 = -0.7 for synchrotron radiation)
+            //       Brightness temperature T_B = (c^2 / (2*k_B*f^2)) * S(f)/Omega
+            //       Source for brightness temp: https://casaguides.nrao.edu/index.php/Solar_System_Models_in_CASA_4.0
         } else {                             // Spice message is NOT linked
             // Sky brightness temperature uniform (Ground antenna pointing direction is determined in "link-budget" module)
             T_sky = CMB_TEMPERATURE + 10.0;  // Cosmic Microwave Background temperature + 10K for other background sources (earth / sun / moon / distance celestial bodies)
@@ -235,6 +240,7 @@ void SimpleAntenna::populateOutputMsg(AntennaOutMsgPayload *output)
     output->HPBW_el        = this->HPBW[1];
     output->P_Tx           = this->P_Tx;
     output->P_Rx           = this->P_Rx;
+    output->GdB            = this->GdB;
     output->P_N            = this->P_N;
     output->P_eirp_dB      = this->P_eirp_dB;
     output->G_TN           = this->G_TN;
