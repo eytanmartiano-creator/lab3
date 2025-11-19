@@ -32,6 +32,7 @@ typedef struct {
     double   HPBW_el;                               //!< [rad]   Half-power beamwidth in elevation
     double   P_Tx;                                  //!< [W]     Transmit power
     double   P_Rx;                                  //!< [W]     Receive power
+    double   GdB;                                   //!< [dB]    Antenna gain in decibels
     double   P_N;                                   //!< [W]     Noise power at the receiver
     double   P_eirp_dB;                             //!< [W]     EIRP power transmitted
     double   G_TN;                                  //!< [dB/K]  Antenna gain over system noise temperature
