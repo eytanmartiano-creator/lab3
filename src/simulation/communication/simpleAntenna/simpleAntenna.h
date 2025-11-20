@@ -120,7 +120,7 @@ public: //Functions
     /** setter for `r_AN_N` property */
     void setAntennaPositionBodyFrame(Eigen::Vector3d);
     /** setter for `sigma_BA` property */
-    void setAntennaOrientationBodyFrame(Eigen::Vector3d);
+    void setAntennaOrientationBodyFrame(Eigen::MRPd);
 
 private:
     void initializeAntenna();

@@ -40,12 +40,12 @@ SimpleAntenna::SimpleAntenna()
     this->frequency    = {2.2e9};                                     // [Hz]      Antenna operating frequency (default 2.2 GHz - S-band)
     this->B            = {5.0e6};                                     // [Hz]      Antenna frequency bandwidth (default 5 MHz)
     this->GdB          = 20;                                          // [dB]      Antenna gain (default 20 dBi --> gain of 100 in linear scale)
-    this->k            = {1};                                         // [-]       HPBW_az / HPBW_el ratio (default 1 --> symmetric beam)
+    this->k            = {1};                                         // [-]       Beamwidth asymetry ratio "k = HPBW_az / HPBW_el" (default 1 --> symmetric beam)
     this->HPBW         = {-1, -1};                                    // [rad]     Half-power beamwidth in azimuth and elevation (default -1,-1: not set for antenna with 1dB gain)
     this->P_Tx         = {10};                                        // [W]       Transmit power (default 10 W)
     this->P_Rx         = {0.1};                                       // [W]       Receive power  (default 0.1 W)
     this->T_E          = 50.0;                                        // [K]       Equivalent noise temperature (default 50K)
-    this->P_N          = {};                                          // [K]       Noise power of the antenna
+    this->P_N          = {0.0};                                       // [W]       Noise power of the antenna
     this->eta_r        = 0.5;                                         // [-]       Antenna radiation efficiency (default 0.5)
     // Antenna performance metrics
     this->P_eirp_dB    = {};                                          // [dB]      Equivalent isotropically radiated power (EIRP) (determined at initialization)
@@ -90,7 +90,8 @@ void SimpleAntenna::Reset(uint64_t CurrentSimNanos)
 
     // Sanity checks (make sure the following parameters are set: G, P_Tx)
     if (this->GdB < 0) {
-        bskLogger.bskLog(BSK_ERROR, "SimpleAntenna antenna gain G [dB] is invalid. It must be greater than or equal to 0 dB. Setting to default value of 1 dB (antenna with 1dB gain).");
+        bskLogger.bskLog(BSK_ERROR, "SimpleAntenna antenna gain GdB [dB] is invalid. It must be greater than or equal to 0 dB. Setting to default value of 1 dB (antenna with 1dB gain).");
+        this->GdB = 1.0;
     }
     if (this->P_Tx == 0) {
         bskLogger.bskLog(BSK_ERROR, "SimpleAntenna transmit power P_Tx [W] is not set.");
@@ -119,7 +120,7 @@ void SimpleAntenna::Reset(uint64_t CurrentSimNanos)
 
 void SimpleAntenna::initializeAntenna()
 {
-    // Calculate HPBW_el & HPBW_az based on k and G
+    // Calculate HPBW_el && HPBW_az based on k and G
     if (this->GdB == 0) {
         // Isotropic antenna (HPBW not defined)
         this->HPBW = {-1, -1};
@@ -134,11 +135,11 @@ void SimpleAntenna::initializeAntenna()
     }
 
     // Calculate antenna EIRP
-    this->P_eirp_dB = 10 * log10(this->P_Tx) - 10 * log10(this->eta_r) + this->GdB;
+    this->P_eirp_dB = 10 * log10(this->P_Tx) + 10 * log10(this->eta_r) + this->GdB;
 
     // Determine environment
     // Check if groundMsg or Spacecraft is linked
-    if (this ->scStateInMsg.isLinked() & !this->groundStateInMsg.isLinked()) {
+    if (this ->scStateInMsg.isLinked() && !this->groundStateInMsg.isLinked()) {
         this->environment = AntennaTypes::EnvironmentType::ENVIRONMENT_SPACE; // Space
     } else if (this->groundStateInMsg.isLinked() & !this->scStateInMsg.isLinked()) {
         this->environment = AntennaTypes::EnvironmentType::ENVIRONMENT_EARTH; // Ground
@@ -203,6 +204,7 @@ double SimpleAntenna::calculateTsky()
         } else {                             // Spice message is NOT linked
             // Sky brightness temperature uniform (Ground antenna pointing direction is determined in "link-budget" module)
             T_sky = CMB_TEMPERATURE + 10.0;  // Cosmic Microwave Background temperature + 10K for other background sources (earth / sun / moon / distance celestial bodies)
+            // T_sky = T_CMB + T_atm (1 - exp(-tau_0 / sin(elevation))) tau_0 = zenith optical depth (depends on frequency and atmospheric conditions)
         }
     } else if (this->environment == AntennaTypes::EnvironmentType::ENVIRONMENT_EARTH) {
         // Ground based antenna
@@ -314,7 +316,7 @@ void SimpleAntenna::calculateAntennaPositionAndOrientation()
 
 void SimpleAntenna::calculateAntennaNoise()
 {
-    // Calculate antenna noise temperature based on T_sky & T_Ambient
+    // Calculate antenna noise temperature based on T_sky && T_Ambient
     double T_sky, T_Ambient;
     T_sky = SimpleAntenna::calculateTsky();
     if (this->T_Ambient == -1) {
@@ -415,6 +417,6 @@ void SimpleAntenna::setAntennaEnvTemperature(double var) {
 void SimpleAntenna::setAntennaPositionBodyFrame(Eigen::Vector3d var) {
     this->r_AB_B = var;
 }
-void SimpleAntenna::setAntennaOrientationBodyFrame(Eigen::Vector3d var) {
+void SimpleAntenna::setAntennaOrientationBodyFrame(Eigen::MRPd var) {
     this->sigma_BA = var;
 }
