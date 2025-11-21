@@ -38,7 +38,7 @@ typedef struct {
     double   G_TN;                                  //!< [dB/K]  Antenna gain over system noise temperature
     double   T_Ambient;                             //!< [K]     Ambient temperature around the antenna
     double   r_AN_N[3];                             //!< [m]     Position vector {N} -> {A} of the antenna, decomposed in {N} frame
-    double   sigma_NA[3];                           //!< --      MRP attitude of antenna relative to inertial frame {N}
+    double   sigma_AN[3];                           //!< --      MRP attitude of antenna relative to inertial frame {N}
     double   v_AN[3];                               //!< [m/s]   Velocity vector from antenna to ground station in inertial frame {N}
     double   r_AP_N[3];                             //!< --      Position vector of the antenna wrt to the celestial body frame {P} decomposed in {N} (used for ground antennas only)
     double   r_AP_P[3];                             //!< --      Position vector of the antenna wrt to the celestial body frame {P} decomposed in {P} (used for ground antennas only)

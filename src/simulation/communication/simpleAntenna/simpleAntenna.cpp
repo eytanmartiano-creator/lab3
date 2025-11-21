@@ -27,6 +27,85 @@
 //TODO Calculate Sky brightness temperature for the ground antenna for angle (might has to be moved to link-budget)
 //TODO Calculate Sky brightness temperature for space antenna based on antenna attitude
 
+/* Read JSON file at initialization to get brightness temperature data for celestial bodies //TODO add to Reset function
+*/
+//double simpleAntenna::getCelestBrightnessTemperatures()
+//{
+// // Path to JSON file - adjust this to your actual file location
+//    const std::string jsonFilePath = "brightnessTemperatures.json";
+//
+//    std::ifstream file(jsonFilePath);
+//    if (!file.is_open()) {
+//        bskLogger.bskLog(BSK_WARNING, "SimpleAntenna: Could not open brightness temperature data file. Using default values.");
+//        return 0.0;
+//    }
+//
+//    // Read entire file into string
+//    std::string jsonContent((std::istreambuf_iterator<char>(file)), std::istreambuf_iterator<char>());
+//    file.close();
+//
+//    // Simple parsing - find the celestial body section
+//    size_t bodyPos = jsonContent.find("\"" + celestialBody + "\"");
+//    if (bodyPos == std::string::npos) {
+//        return 0.0; // Body not found
+//    }
+//
+//    // Find all temperature entries for this body
+//    size_t searchStart = bodyPos;
+//    double resultTemp = 0.0;
+//
+//    while (true) {
+//        // Find next LowerBoundFrequency entry
+//        size_t freqPos = jsonContent.find("\"LowerBoundFrequency_Hz\"", searchStart);
+//        if (freqPos == std::string::npos || freqPos > jsonContent.find("}", searchStart)) {
+//            // Check for exact frequency match (not lower bound)
+//            freqPos = jsonContent.find("\"Frequency_Hz\"", searchStart);
+//            if (freqPos == std::string::npos || freqPos > jsonContent.find("}", searchStart)) {
+//                break;
+//            }
+//        }
+//
+//        // Extract frequency value
+//        size_t colonPos = jsonContent.find(":", freqPos);
+//        size_t commaPos = jsonContent.find(",", colonPos);
+//        std::string freqStr = jsonContent.substr(colonPos + 1, commaPos - colonPos - 1);
+//
+//        // Remove whitespace
+//        freqStr.erase(0, freqStr.find_first_not_of(" \t\n\r"));
+//        freqStr.erase(freqStr.find_last_not_of(" \t\n\r") + 1);
+//
+//        double freqValue = std::stod(freqStr);
+//
+//        // Find corresponding temperature
+//        size_t tempPos = jsonContent.find("\"BrightnessTemperature_K\"", freqPos);
+//        if (tempPos != std::string::npos) {
+//            colonPos = jsonContent.find(":", tempPos);
+//            commaPos = jsonContent.find(",", colonPos);
+//            std::string tempStr = jsonContent.substr(colonPos + 1, commaPos - colonPos - 1);
+//
+//            // Remove whitespace
+//            tempStr.erase(0, tempStr.find_first_not_of(" \t\n\r"));
+//            tempStr.erase(tempStr.find_last_not_of(" \t\n\r") + 1);
+//
+//            double tempValue = std::stod(tempStr);
+//
+//            // Check if this frequency range applies
+//            if (frequency >= freqValue) {
+//                resultTemp = tempValue;
+//            }
+//        }
+//
+//        searchStart = commaPos;
+//
+//        // Check if we've reached the end of this body's data
+//        if (jsonContent.find("]", searchStart) < jsonContent.find("LowerBoundFrequency_Hz", searchStart)) {
+//            break;
+//        }
+//    }
+//
+//    return resultTemp;
+//}
+
 /*! This is the constructor for the module class.  It sets default variable
     values and initializes the various parts of the model */
 SimpleAntenna::SimpleAntenna()
@@ -54,12 +133,12 @@ SimpleAntenna::SimpleAntenna()
     this->T_Ambient    = {-1};                                        // [K]       Ambient temperature (calculated if not provided by user)
     // Antenna position and orientation
     this->r_AN_N       = Eigen::Vector3d::Zero();                     // [-]       Antenna position in N frame
-    this->sigma_NA     = Eigen::MRPd::Identity();                     // [-]       Antenna orientation in N frame
+    this->sigma_AN     = Eigen::MRPd::Identity();                     // [-]       Antenna orientation in N frame
     this->v_AN         = Eigen::Vector3d::Zero();                     // [-]       Antenna velocity in N frame (stub, future use)
-    this->dcm_NA       = Eigen::Matrix3d::Identity();                 // [-]       DCM from Antenna {A} to Inertial {N} frame
+//    this->dcm_NA       = Eigen::Matrix3d::Identity();                 // [-]       DCM from Antenna {A} to Inertial {N} frame
     // SPACE
     this->r_AB_B       = Eigen::Vector3d::Zero();                     // [m]       Antenna position relative to body frame    (default aligned with body)
-    this->sigma_BA     = Eigen::MRPd::Identity();                     // [-]       Antenna orientation relative to body frame (default aligned with body)
+    this->sigma_AB     = Eigen::MRPd::Identity();                     // [-]       Antenna orientation relative to body frame (default aligned with body)
     // GROUND
     this->r_AP_N       = Eigen::Vector3d::Zero();                     // [m]       Position of the antenna wrt to the celestial body frame {P} (used for ground antennas only)
     this->r_AP_P       = Eigen::Vector3d::Zero();                     // [m]       Position of the antenna wrt to the celestial body frame {P} decomposed in {P} (used for ground antennas only)
@@ -178,115 +257,6 @@ void SimpleAntenna::writeOutputMessages(uint64_t CurrentSimNanos)
     this->antennaOutMsg.write(&this->antennaPhysicalState, this->moduleID, CurrentSimNanos); // write antenna state message
 }
 
-    double SimpleAntenna::getBrightnessTemperatureFromData(const std::string& celestialBody, double frequency)
-    {
-        // Static data structure to hold brightness temperature data
-        static std::vector<CelestialBodyData> brightnessData;
-        static bool isDataLoaded = false;
-        struct BrightnessDataPoint {
-        double frequency_Hz;
-        double brightnessTemp_K;
-        bool isLowerBound;  // true if this is a lower bound frequency
-        std::string notes;
-    };
-
-    struct CelestialBodyData {
-        std::string name;
-        std::vector<BrightnessDataPoint> dataPoints;
-    };
-
-
-    if (!isDataLoaded) {
-        // Initialize brightness temperature data
-        // This matches the structure from your JSON file
-
-        // Sun data
-        brightnessData.push_back({
-            "Sun",
-            {
-                {5e7, 1e6, true, "Solar radio emission varies with activity"},
-                {2e8, 1e6, true, "Approx 1e6 K between 50 MHz and 200 MHz"},
-                {1e10, 1e4, true, "Solar radio emission varies with activity"}
-            }
-        });
-
-        // Moon data
-        brightnessData.push_back({
-            "Moon",
-            {
-                {1e6, 280.0, true, "Consider full moon brightness temperature (new moon ~ 140 K)"},
-                {1e9, 230.0, false, "Average brightness temperature"}
-            }
-        });
-
-        // Earth data
-        brightnessData.push_back({
-            "Earth",
-            {
-                {1e0, 150.0, true, "Educated guess from ITU-R P.372-17 Figure 6 and 7"}
-            }
-        });
-
-        // Galactic Background data
-        brightnessData.push_back({
-            "GalacticBackground",
-            {
-                {1e5, 10.0, true, "Average brightness temperature of the galactic background"}
-            }
-        });
-
-        isDataLoaded = true;
-    }
-
-    // Find the celestial body
-    auto bodyIt = std::find_if(brightnessData.begin(), brightnessData.end(),
-        [&celestialBody](const CelestialBodyData& data) {
-            return data.name == celestialBody;
-        });
-
-    if (bodyIt == brightnessData.end()) {
-        // Celestial body not found
-        return 0.0;
-    }
-
-    // Find appropriate temperature based on frequency
-    const auto& dataPoints = bodyIt->dataPoints;
-
-    // Sort data points by frequency for interpolation (if needed)
-    auto sortedPoints = dataPoints;
-    std::sort(sortedPoints.begin(), sortedPoints.end(),
-        [](const BrightnessDataPoint& a, const BrightnessDataPoint& b) {
-            return a.frequency_Hz < b.frequency_Hz;
-        });
-
-    // Simple lookup/interpolation logic
-    // For lower bound frequencies, find the appropriate range
-    for (size_t i = 0; i < sortedPoints.size(); ++i) {
-        if (i == sortedPoints.size() - 1) {
-            // Last point - if frequency is above this, use this temperature
-            if (frequency >= sortedPoints[i].frequency_Hz) {
-                return sortedPoints[i].brightnessTemp_K;
-            }
-        } else {
-            // Check if frequency falls between current and next point
-            if (frequency >= sortedPoints[i].frequency_Hz &&
-                frequency < sortedPoints[i + 1].frequency_Hz) {
-
-                // Could do interpolation here if desired
-                // For now, just return the temperature of the lower bound
-                return sortedPoints[i].brightnessTemp_K;
-            }
-        }
-    }
-
-    // If frequency is below the lowest point, return the first temperature
-    if (!sortedPoints.empty() && frequency < sortedPoints[0].frequency_Hz) {
-        return sortedPoints[0].brightnessTemp_K;
-    }
-
-    return 0.0; // Default if no suitable data found
-}
-
 /* Calculate sky temperature based on environmental parameters
 */
 double SimpleAntenna::calculateTsky()
@@ -297,7 +267,7 @@ double SimpleAntenna::calculateTsky()
                             - Solar activity variations (consider only worst case / highest solar activity)
     */
     double          azimuth, elevation;
-    double          T_sun, T_earth, T_moon, T_background = 0.0; // [K] Brightness temperature of celestial bodies initialized to zero
+    double          T_sun, T_earth, T_moon, T_galaxy = 0.0; // [K] Brightness temperature of celestial bodies initialized to zero
     Eigen::Vector3d r_CelN_A, r_CelA_A;
     Eigen::Vector3d n_A_A = Eigen::Vector3d::UnitZ(); // antenna boresight in antenna frame
     if (this->environment == AntennaTypes::EnvironmentType::ENVIRONMENT_SPACE) {
@@ -309,24 +279,23 @@ double SimpleAntenna::calculateTsky()
             // TODO: Yumeka is working on this
             if (this->frequency > 2e9 || this->frequency < 1e11) { // Frequency used > 2 GHz
                 // =>assume only sun and CMB contribute to sky brightness temperature (rest is neglectable according to ITU-R P.372-17 4.1)
-                // T_sun        = SimpleAntenna::getBrightnessTemperatureFromData("Sun",   this->frequency); // [K] Get sun brightness temperature from data file
-                // T = 24,207 * f^(-0.92) + 5,400 K  0.1 GHz < f ≤ 100 GHz
-                T_sun = 24.207 * pow(this->frequency, -0.92) + 5400.0; // [K] Approximation from ITU-R P.372-17 Figure 10, quiet sun
-                // 2 area model (better accuracy)
-                // For f < 5 GHz:   T_sun = 28,056 × f^(-0.86)  [K]
-                // For f ≥ 5 GHz:   T_sun = 11,811 × f^(-0.12)  [K]
-                T_moon       = 0.0; // Neglected at this frequency
-                T_earth      = 0.0; // Neglected at this frequency
-                T_background = SimpleAntenna::getBrightnessTemperatureFromData("Sun",   this->frequency) + CMB_TEMPERATURE;
-                // T = 596 × f^(-1.85) K  0.1 GHz (1e8) ≤ f ≤ 10 GHz (1e10)
-                // T_gal = 510 / f²  [K] 0.1 GHz (1e8) ≤ f ≤ 2 GHz (2e9)
-                // T_gal = 3 K          f > 2 GHz (2e9)
+                if (this->frequency >= 5e9) {
+                    T_sun = 11811.0 * pow((this->frequency * 1e-9), -0.12); // [K] Approximation from ITU-R P.372-17 Figure 10, quiet sun // TODO REDO THIS
+                    // T = 24,207 * f^(-0.92) + 5,400 K  0.1 GHz < f ≤ 100 GHz
+                } else if (this->frequency < 5e9) {
+                    T_sun = 28056.0 * pow((this->frequency * 1e-9), -0.86); // [K] Approximation from ITU-R P.372-17 Figure 10, quiet sun // TODO REDO THIS
+                    // T = 24,207 * f^(-0.92) + 5,400 K  0.1 GHz < f ≤ 100 GHz
+                }
+                T_moon       = 0.0; // Neglected at this frequency (ITU-R P.372-17 4.1)
+                T_earth      = 0.0; // Neglected at this frequency (ITU-R P.372-17 4.1)
+                T_galaxy     = CMB_TEMPERATURE;
             } else if (this->frequency <= 2e9) {                     // Frequency used <= 2 GHz
                 // Assume galactic background radiation, sun, earth, moon and CMB contribute to sky brightness temperature
-                T_sun        = SimpleAntenna::getBrightnessTemperatureFromData("Sun",   this->frequency);   // [K] Get sun brightness temperature from data file
-                T_moon       = SimpleAntenna::getBrightnessTemperatureFromData("Moon",  this->frequency);   // [K] Get moon brightness temperature from data file
-                T_earth      = SimpleAntenna::getBrightnessTemperatureFromData("Earth", this->frequency);   // [K] Get earth brightness temperature from data file
-                T_background = CMB_TEMPERATURE; // [K] Cosmic Microwave Background temperature
+//                T_sun        = SimpleAntenna::getBrightnessTemperatureFromData("Sun",   this->frequency);   // [K] Get sun brightness temperature from data file
+//                T_moon       = SimpleAntenna::getBrightnessTemperatureFromData("Moon",  this->frequency);   // [K] Get moon brightness temperature from data file
+//                T_earth      = SimpleAntenna::getBrightnessTemperatureFromData("Earth", this->frequency);   // [K] Get earth brightness temperature from data file
+                T_galaxy = CMB_TEMPERATURE; // [K] Cosmic Microwave Background temperature
+                // T_gal = 510 / f²  [K] 0.1 GHz (1e8) ≤ f ≤ 2 GHz (2e9)
             }
 
             // 1: If this->frequency > 2 GHz,
@@ -361,15 +330,15 @@ double SimpleAntenna::calculateTsky()
             //       Source for brightness temp: https://casaguides.nrao.edu/index.php/Solar_System_Models_in_CASA_4.0
         } else {                             // Spice message is NOT linked
             // Sky brightness temperature uniform (Ground antenna pointing direction is determined in "link-budget" module)
-            T_sky = T_background;  // Cosmic Microwave Background temperature + 100K for other background sources (earth / sun / moon / distance celestial bodies)
+//            T_sky = T_galaxy;  // Cosmic Microwave Background temperature + 100K for other background sources (earth / sun / moon / distance celestial bodies)
         }
     } else if (this->environment == AntennaTypes::EnvironmentType::ENVIRONMENT_EARTH) {
         // Ground based antenna
-        T_sky = CMB_TEMPERATURE + 286.0; // Simplified model (TODO, improve and make it dependent on pointing direction)
+//        T_sky = CMB_TEMPERATURE + 286.0; // Simplified model (TODO, improve and make it dependent on pointing direction)
         // Potential imporvement: Introduce antenna pointing direction for ground based antennas
         // T_sky = T_CMB + T_atm (1 - exp(-tau_0 / sin(elevation))) tau_0 = zenith optical depth (depends on frequency and atmospheric conditions)
     }
-    return T_earth + T_moon + T_sun + T_background;
+    return T_earth + T_moon + T_sun + T_galaxy;
 }
 
 double SimpleAntenna::calculateTambient()
@@ -408,9 +377,9 @@ void SimpleAntenna::populateOutputMsg(AntennaOutMsgPayload *output)
     output->r_AN_N[0]      = this->r_AN_N[0];
     output->r_AN_N[1]      = this->r_AN_N[1];
     output->r_AN_N[2]      = this->r_AN_N[2];
-    output->sigma_NA[0]    = this->sigma_NA.x();
-    output->sigma_NA[1]    = this->sigma_NA.y();
-    output->sigma_NA[2]    = this->sigma_NA.z();
+    output->sigma_AN[0]    = this->sigma_AN.x();
+    output->sigma_AN[1]    = this->sigma_AN.y();
+    output->sigma_AN[2]    = this->sigma_AN.z();
     output->v_AN[0]        = this->v_AN[0];
     output->v_AN[1]        = this->v_AN[1];
     output->v_AN[2]        = this->v_AN[2];
@@ -444,28 +413,29 @@ void SimpleAntenna::populateOutputMsg(AntennaOutMsgPayload *output)
 
 void SimpleAntenna::calculateAntennaPositionAndOrientation()
 {
+    Eigen::Matrix3d dcm_NA;
     if (this->environment == AntennaTypes::EnvironmentType::ENVIRONMENT_SPACE) {
         // SPACE environment
         // Calculate the antenna position in N frame
-        Eigen::MRPd     sigma_BN  = cArray2EigenMRPd(this->scState.sigma_BN);           // Convert c-array to Eigen MRP
-        Eigen::Matrix3d dcm_NB    = sigma_BN.toRotationMatrix().transpose();            // Calculate DCM_NB from MRP_BN
-        Eigen::Vector3d r_AB_N    = dcm_NB * this->r_AB_B;                              // Antenna position on SC decomposed in N-frame:         r_AB_N = dcm_NB * r_AB_B
-        Eigen::Vector3d r_BN_N    = cArray2EigenVector3d(this->scState.r_BN_N);         // Convert c-array to Eigen Vector3d
-        this->r_AN_N              = r_BN_N + dcm_NB * this->r_AB_B;                     // Antenna position in N-frame, decomposed in N-frame:   r_AN_N = r_AB_N + r_BN_N
+        Eigen::MRPd     sigma_BN  = cArray2EigenMRPd(this->scState.sigma_BN);                 // Convert c-array to Eigen MRP
+        Eigen::Matrix3d dcm_NB    = sigma_BN.toRotationMatrix();                              // Calculate DCM_NB from MRP_BN
+        Eigen::Vector3d r_AB_N    = dcm_NB * this->r_AB_B;                                    // Antenna position on SC decomposed in N-frame:         r_AB_N = dcm_NB * r_AB_B
+        Eigen::Vector3d r_BN_N    = cArray2EigenVector3d(this->scState.r_BN_N);               // Convert c-array to Eigen Vector3d
+        this->r_AN_N              = r_BN_N + dcm_NB * this->r_AB_B;                           // Antenna position in N-frame, decomposed in N-frame:   r_AN_N = r_AB_N + r_BN_N
 
         // Calculate the antenna orientation in N frame
-        this->dcm_NA              = dcm_NB * this->sigma_BA.toRotationMatrix();         // DCM from A-frame to N-frame:   dcm_AN = dcm_NB * dcm_BA
-        this->sigma_NA            = eigenC2MRP(this->dcm_NA);                           // Convert DCM to MRP
+        dcm_NA                    = dcm_NB * this->sigma_AB.toRotationMatrix();               // DCM from A-frame to N-frame:   dcm_AN = dcm_NB * dcm_BA
+        this->sigma_AN            = eigenMRPd2Vector3d(eigenC2MRP(dcm_NA.transpose()));       // Convert DCM to MRP
 
         // Calculate the antenna velocity in the N frame (stub )
-        this->v_AN = cArray2EigenVector3d(this->scState.v_BN_N);                        // antenna velocity in N-frame (assumed same as spacecraft velocity)
+        this->v_AN = cArray2EigenVector3d(this->scState.v_BN_N);                              // antenna velocity in N-frame (assumed same as spacecraft velocity)
     } else if (this->environment == AntennaTypes::EnvironmentType::ENVIRONMENT_EARTH) {
         // GROUND environment
         // Antenna position and orientation are defined in the groundState message
-        this->r_AN_N   = cArray2EigenVector3d(this->groundState.r_LN_N);                // Antenna position in N frame
-        this->v_AN     = Eigen::Vector3d::Zero();                                       // TODO groundState message does not have velocity yet should be velocity of ground station in N frame
+        this->r_AN_N   = cArray2EigenVector3d(this->groundState.r_LN_N);                      // Antenna position in N frame
+        this->v_AN     = Eigen::Vector3d::Zero();                                             // TODO groundState message does not have velocity yet should be velocity of ground station in N frame
 
-        this->r_AP_N   = cArray2EigenVector3d(this->groundState.r_LP_N);                // Antenna position in P frame
+        this->r_AP_N   = cArray2EigenVector3d(this->groundState.r_LP_N);                      // Antenna position in P frame
     }
 }
 
@@ -573,5 +543,5 @@ void SimpleAntenna::setAntennaPositionBodyFrame(Eigen::Vector3d var) {
     this->r_AB_B = var;
 }
 void SimpleAntenna::setAntennaOrientationBodyFrame(Eigen::MRPd var) {
-    this->sigma_BA = var;
+    this->sigma_AB = var;
 }

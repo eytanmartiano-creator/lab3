@@ -41,6 +41,16 @@
 
 #include "architecture/utilities/bskLogging.h"
 
+struct BrightnessDataPoint {
+    double frequency_Hz;
+    double brightnessTemp_K;
+};
+
+struct CelestialBodyData {
+    std::string                      bodyName;
+    std::vector<BrightnessDataPoint> dataPoints;
+};
+
 /*! @brief This module describes how the simple antenna model operates within the simulation environment.The purpose of this module is to provide a basic representation of antenna behavior for spacecraft communication systems.The antenna is based on a simple model (2D Gaussian beam pattern). The user is able to set gain, HPBW (elevation and azimuth), Tx and Rx power demand, radiation efficiency, bandwidth, noise temperature.If the antenna is in ground environment, atmospheric losses are computed based on the ITU-R P.676-12 model.In this case the user is able to set ambient pressure, temperature, humidity, oxygen and water vapor partial pressures (default values according to ISA).
  */
 class SimpleAntenna: public SysModel {
@@ -85,13 +95,13 @@ public: //Functions
     /** get antenna position in N frame **/
     Eigen::Vector3d getAntennaPositionInertialFrame() const {return this->r_AN_N;}
     /** get antenna orientation in N frame **/
-    Eigen::MRPd getAntennaOrientationInertialFrame() const {return this->sigma_NA;}
+    Eigen::MRPd getAntennaOrientationInertialFrame() const {return this->sigma_AN;}
     /** get antenna velocity in N frame **/
     Eigen::Vector3d getAntennaVelocityInertialFrame() const {return this->v_AN;}
     /** getter for `r_AB_B` property (antenna position to SC hub)*/
     Eigen::Vector3d getAntennaPositionBodyFrame() const {return this->r_AB_B;}
-    /** getter for `sigma_BA` property (antenna orientation to SC hub)*/
-    Eigen::MRPd getAntennaOrientationBodyFrame() const {return this->sigma_BA;}
+    /** getter for `sigma_AB` property (antenna orientation to SC hub)*/
+    Eigen::MRPd getAntennaOrientationBodyFrame() const {return this->sigma_AB;}
     /** get antenna position wrt to celestial body decomposed in {N}-frame **/
     Eigen::Vector3d getAntennaPositionCelestialBodyInertialFrame() const {return this->r_AP_N;}
     /** get antenna position wrt to celestial body decomposed in {P}-frame **/
@@ -119,7 +129,7 @@ public: //Functions
     void setAntennaEnvTemperature(double);
     /** setter for `r_AN_N` property */
     void setAntennaPositionBodyFrame(Eigen::Vector3d);
-    /** setter for `sigma_BA` property */
+    /** setter for `sigma_AB` property */
     void setAntennaOrientationBodyFrame(Eigen::MRPd);
 
 private:
@@ -173,11 +183,11 @@ private:
     double G_TN;                                 //!< [dB/K]  Antenna gain over system noise temperature
     double T_Ambient;                            //!< [K]     Ambient temperature (default ISA)
     Eigen::Vector3d r_AN_N;                      //!< [-]     Antenna position in N frame
-    Eigen::MRPd     sigma_NA;                    //!< [-]     Antenna orientation in N frame
+    Eigen::MRPd     sigma_AN;                    //!< [-]     Antenna orientation in N frame
     Eigen::Vector3d v_AN;                        //!< [-]     Antenna velocity in N frame (stub, future use)
-    Eigen::Matrix3d dcm_NA;                      //!< [-]     DCM from Antenna {A} to Inertial {N} frame
+//    Eigen::Matrix3d dcm_NA;                      //!< [-]     DCM from Antenna {A} to Inertial {N} frame
     Eigen::Vector3d r_AB_B;                      //!< [-]     Antenna position relative to body frame
-    Eigen::MRPd     sigma_BA;                    //!< [-]     Antenna orientation relative to body frame
+    Eigen::MRPd     sigma_AB;                    //!< [-]     Antenna orientation relative to body frame
     Eigen::Vector3d r_AP_N;                      //!< [m]     Position of the antenna wrt to the celestial body frame {P} (used for ground antennas only)
     Eigen::Vector3d r_AP_P;                      //!< [m]     Position of the antenna wrt to the celestial body frame {P} decomposed in {P} (used for ground antennas only)
     Eigen::Vector3d nhat_LP_N;                   //!< [-]     Surface normal vector from the target location in inertial coordinates (used for ground antennas only)
