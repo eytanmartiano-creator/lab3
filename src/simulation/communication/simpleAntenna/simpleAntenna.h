@@ -161,8 +161,8 @@ private:
     AntennaTypes::AntennaStateEnum antennaState; //!< [-]     Antenna state: 0: off, 1: Rx, 2: Tx, 3: RxTx
     double frequency;                            //!< [Hz]    Antenna operating frequency (center frequency)
     double B;                                    //!< [Hz]    Antenna bandwidth
-    double GdB;                                  //!< [dB]    Antenna gain 1 - inf
-    double k;                                    //!< [-]     Ratio: k = HPBW_az / HPBW_el
+    double GdB;                                  //!< [dB]    Antenna gain (default 20 dBi --> gain of 100 in linear scale)
+    double k;                                    //!< [-]     Elliptical Gaussian beamwidth ratio: k = HPBW_az / HPBW_el
     std::vector<double> HPBW;                    //!< [rad]   Half-power beamwidth in azimuth and elevation
     double P_Tx;                                 //!< [W]     Transmit power
     double P_Rx;                                 //!< [W]     Receive power

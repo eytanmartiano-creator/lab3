@@ -34,24 +34,24 @@ SimpleAntenna::SimpleAntenna()
     // initialize module variables
     // Antenna configuration and state
     std::strcpy(this->antennaID, "");                                 // --        Antenna identifier
-    this->environment  = {};                                          // [-]       Antenna environment of antenna 0: space, 1: ground
-    this->antennaState = AntennaTypes::AntennaStateEnum::ANTENNA_OFF; // [-]       Antenna state
+    this->environment  = {};                                          // [-]       Antenna environment of antenna 0: SPACE, 1: GROUND
+    this->antennaState = AntennaTypes::AntennaStateEnum::ANTENNA_OFF; // [-]       Antenna state (OFF, RX, TX, RXTX, UNKNOWN) (default OFF)
     // Antenna Properties
-    this->frequency    = {2.2e9};                                     // [Hz]      Antenna operating frequency (default 2.2 GHz - S-band)
+    this->frequency    = {2.2e9};                                     // [Hz]      Antenna operating frequency (default 2.2 GHz -> S-band)
     this->B            = {5.0e6};                                     // [Hz]      Antenna frequency bandwidth (default 5 MHz)
     this->GdB          = 20;                                          // [dB]      Antenna gain (default 20 dBi --> gain of 100 in linear scale)
     this->k            = {1};                                         // [-]       Beamwidth asymetry ratio "k = HPBW_az / HPBW_el" (default 1 --> symmetric beam)
-    this->HPBW         = {-1, -1};                                    // [rad]     Half-power beamwidth in azimuth and elevation (default -1,-1: not set for antenna with 1dB gain)
+    this->HPBW         = {};                                          // [rad]     Half-power beamwidth in azimuth and elevation
     this->P_Tx         = {10};                                        // [W]       Transmit power (default 10 W)
     this->P_Rx         = {0.1};                                       // [W]       Receive power  (default 0.1 W)
     this->T_E          = 50.0;                                        // [K]       Equivalent noise temperature (default 50K)
-    this->P_N          = {0.0};                                       // [W]       Noise power of the antenna
+    this->P_N          = {};                                          // [W]       Noise power of the antenna
     this->eta_r        = 0.5;                                         // [-]       Antenna radiation efficiency (default 0.5)
     // Antenna performance metrics
     this->P_eirp_dB    = {};                                          // [dB]      Equivalent isotropically radiated power (EIRP) (determined at initialization)
     this->G_TN         = {};                                          // [dB/K]    Antenna gain over system noise temperature (G/T_N)
     // Antenna enviroment properties
-    this->T_Ambient    = {-1};                                        // [K]       Ambient temperature TODO calculate if not provided
+    this->T_Ambient    = {-1};                                        // [K]       Ambient temperature (calculated if not provided by user)
     // Antenna position and orientation
     this->r_AN_N       = Eigen::Vector3d::Zero();                     // [-]       Antenna position in N frame
     this->sigma_NA     = Eigen::MRPd::Identity();                     // [-]       Antenna orientation in N frame
@@ -89,29 +89,28 @@ void SimpleAntenna::Reset(uint64_t CurrentSimNanos)
     }
 
     // Sanity checks (make sure the following parameters are set: G, P_Tx)
-    if (this->GdB < 0) {
-        bskLogger.bskLog(BSK_ERROR, "SimpleAntenna antenna gain GdB [dB] is invalid. It must be greater than or equal to 0 dB. Setting to default value of 1 dB (antenna with 1dB gain).");
-        this->GdB = 1.0;
+    if (this->GdB <= 1e-6) {  // TODO check for valid gain range?
+        bskLogger.bskLog(BSK_ERROR, "SimpleAntenna antenna gain GdB [dB] is invalid. It must be greater than or equal to 0 dB. Setting to default value of 20 dB.");
+        this->GdB = 20.0;
     }
-    if (this->P_Tx == 0) {
-        bskLogger.bskLog(BSK_ERROR, "SimpleAntenna transmit power P_Tx [W] is not set.");
+    if (this->P_Tx <= 1e-6) {
+        bskLogger.bskLog(BSK_WARNING, "SimpleAntenna transmit power P_Tx [W] is not set => Communication may not be established with this power level.");
     }
     // Warn the user if the following parameters are not set: frequency, B, k, P_Rx
-    if (this->frequency == 0) {
-        bskLogger.bskLog(BSK_WARNING, "SimpleAntenna operating frequency [Hz] is not set. Setting to default value for S-band (2.35 GHz).");
+    if (this->frequency <= 1e-6) { // TODO check for valid frequency range?
+        bskLogger.bskLog(BSK_ERROR, "SimpleAntenna operating frequency [Hz] is not set. Setting to default value for S-band (2.35 GHz).");
         this->frequency = 2.35e9; // Set default frequency to 2.35 GHz
     }
-    if (this->B == 0) {
-        bskLogger.bskLog(BSK_WARNING, "SimpleAntenna bandwidth B [Hz] is not set. Setting to default value of 2 MHz.");
-        this->B = 2.0e6;          // Set default bandwidth to 2 MHz
+    if (this->B <= 1e-6) { // TODO check for valid bandwidth range?
+        bskLogger.bskLog(BSK_WARNING, "SimpleAntenna bandwidth B [Hz] is not set or too small. Setting to default value of 5 MHz.");
+        this->B = 5.0e6;          // Set default bandwidth to 5 MHz
     }
-    if (this->k >= 5 || this->k <= 0.5) {
+    if (this->k >= 5 || this->k <= 0.5) { // TODO add reasoning for this
         bskLogger.bskLog(BSK_WARNING, "SimpleAntenna antenna HPBW ratio (k) is invalid, must be between 0.2 and 5.0. Setting to default value of 1.0.");
         this->k = 1.0;
     }
-    if (this->P_Rx == 0) {
-        bskLogger.bskLog(BSK_WARNING, "SimpleAntenna receive power P_Rx [W] is not set. Setting to 0.1 * P_Tx.");
-        this->P_Rx = 0.1 * this->P_Tx;
+    if (this->P_Rx <= 1e-6) {
+        bskLogger.bskLog(BSK_WARNING, "SimpleAntenna receive power P_Rx [W] set to < 10^-6 => Recieving data, the antenna will not draw power!");
     }
 
     // initialize antenna environment
@@ -121,7 +120,7 @@ void SimpleAntenna::Reset(uint64_t CurrentSimNanos)
 void SimpleAntenna::initializeAntenna()
 {
     // Calculate HPBW_el && HPBW_az based on k and G
-    if (this->GdB == 0) {
+    if (this->GdB == 0) {  //TODO Sanity check done this can be removed
         // Isotropic antenna (HPBW not defined)
         this->HPBW = {-1, -1};
     } else if (this->GdB > 0) {
@@ -137,7 +136,7 @@ void SimpleAntenna::initializeAntenna()
     // Calculate antenna EIRP
     this->P_eirp_dB = 10 * log10(this->P_Tx) + 10 * log10(this->eta_r) + this->GdB;
 
-    // Determine environment
+    // Determine environment (SPACE or GROUND)
     // Check if groundMsg or Spacecraft is linked
     if (this ->scStateInMsg.isLinked() && !this->groundStateInMsg.isLinked()) {
         this->environment = AntennaTypes::EnvironmentType::ENVIRONMENT_SPACE; // Space
@@ -179,18 +178,177 @@ void SimpleAntenna::writeOutputMessages(uint64_t CurrentSimNanos)
     this->antennaOutMsg.write(&this->antennaPhysicalState, this->moduleID, CurrentSimNanos); // write antenna state message
 }
 
+    double SimpleAntenna::getBrightnessTemperatureFromData(const std::string& celestialBody, double frequency)
+    {
+        // Static data structure to hold brightness temperature data
+        static std::vector<CelestialBodyData> brightnessData;
+        static bool isDataLoaded = false;
+        struct BrightnessDataPoint {
+        double frequency_Hz;
+        double brightnessTemp_K;
+        bool isLowerBound;  // true if this is a lower bound frequency
+        std::string notes;
+    };
+
+    struct CelestialBodyData {
+        std::string name;
+        std::vector<BrightnessDataPoint> dataPoints;
+    };
+
+
+    if (!isDataLoaded) {
+        // Initialize brightness temperature data
+        // This matches the structure from your JSON file
+
+        // Sun data
+        brightnessData.push_back({
+            "Sun",
+            {
+                {5e7, 1e6, true, "Solar radio emission varies with activity"},
+                {2e8, 1e6, true, "Approx 1e6 K between 50 MHz and 200 MHz"},
+                {1e10, 1e4, true, "Solar radio emission varies with activity"}
+            }
+        });
+
+        // Moon data
+        brightnessData.push_back({
+            "Moon",
+            {
+                {1e6, 280.0, true, "Consider full moon brightness temperature (new moon ~ 140 K)"},
+                {1e9, 230.0, false, "Average brightness temperature"}
+            }
+        });
+
+        // Earth data
+        brightnessData.push_back({
+            "Earth",
+            {
+                {1e0, 150.0, true, "Educated guess from ITU-R P.372-17 Figure 6 and 7"}
+            }
+        });
+
+        // Galactic Background data
+        brightnessData.push_back({
+            "GalacticBackground",
+            {
+                {1e5, 10.0, true, "Average brightness temperature of the galactic background"}
+            }
+        });
+
+        isDataLoaded = true;
+    }
+
+    // Find the celestial body
+    auto bodyIt = std::find_if(brightnessData.begin(), brightnessData.end(),
+        [&celestialBody](const CelestialBodyData& data) {
+            return data.name == celestialBody;
+        });
+
+    if (bodyIt == brightnessData.end()) {
+        // Celestial body not found
+        return 0.0;
+    }
+
+    // Find appropriate temperature based on frequency
+    const auto& dataPoints = bodyIt->dataPoints;
+
+    // Sort data points by frequency for interpolation (if needed)
+    auto sortedPoints = dataPoints;
+    std::sort(sortedPoints.begin(), sortedPoints.end(),
+        [](const BrightnessDataPoint& a, const BrightnessDataPoint& b) {
+            return a.frequency_Hz < b.frequency_Hz;
+        });
+
+    // Simple lookup/interpolation logic
+    // For lower bound frequencies, find the appropriate range
+    for (size_t i = 0; i < sortedPoints.size(); ++i) {
+        if (i == sortedPoints.size() - 1) {
+            // Last point - if frequency is above this, use this temperature
+            if (frequency >= sortedPoints[i].frequency_Hz) {
+                return sortedPoints[i].brightnessTemp_K;
+            }
+        } else {
+            // Check if frequency falls between current and next point
+            if (frequency >= sortedPoints[i].frequency_Hz &&
+                frequency < sortedPoints[i + 1].frequency_Hz) {
+
+                // Could do interpolation here if desired
+                // For now, just return the temperature of the lower bound
+                return sortedPoints[i].brightnessTemp_K;
+            }
+        }
+    }
+
+    // If frequency is below the lowest point, return the first temperature
+    if (!sortedPoints.empty() && frequency < sortedPoints[0].frequency_Hz) {
+        return sortedPoints[0].brightnessTemp_K;
+    }
+
+    return 0.0; // Default if no suitable data found
+}
+
 /* Calculate sky temperature based on environmental parameters
 */
 double SimpleAntenna::calculateTsky()
 {
-    double          T_sky, azimuth, elevation;
+    /* NOTE: This is a simplified model for sky brightness temperature calculation
+             Neglected are: - Noise do to lightning and other static electrical discharges,
+                            - Man-made noise
+                            - Solar activity variations (consider only worst case / highest solar activity)
+    */
+    double          azimuth, elevation;
+    double          T_sun, T_earth, T_moon, T_background = 0.0; // [K] Brightness temperature of celestial bodies initialized to zero
     Eigen::Vector3d r_CelN_A, r_CelA_A;
     Eigen::Vector3d n_A_A = Eigen::Vector3d::UnitZ(); // antenna boresight in antenna frame
     if (this->environment == AntennaTypes::EnvironmentType::ENVIRONMENT_SPACE) {
         // Space based antenna
         if (this->spicePlanetStateInMsg.isLinked()) {
-            // Spice message is linked
-            T_sky = CMB_TEMPERATURE + 10.0;  // Cosmic Microwave Background temperature + 10K for other background sources (earth / sun / moon / distance celestial bodies)
+            // 1: Get antenna pointing direction in inertial frame, and antenna field of view (based on HPBW)
+            // 2: Get celestial body position relative to spacecraft (from spice)
+            // 3: Find what is in the field of view of the antenna (based on antenna pointing direction and HPBW)
+            // TODO: Yumeka is working on this
+            if (this->frequency > 2e9 || this->frequency < 1e11) { // Frequency used > 2 GHz
+                // =>assume only sun and CMB contribute to sky brightness temperature (rest is neglectable according to ITU-R P.372-17 4.1)
+                // T_sun        = SimpleAntenna::getBrightnessTemperatureFromData("Sun",   this->frequency); // [K] Get sun brightness temperature from data file
+                // T = 24,207 * f^(-0.92) + 5,400 K  0.1 GHz < f ≤ 100 GHz
+                T_sun = 24.207 * pow(this->frequency, -0.92) + 5400.0; // [K] Approximation from ITU-R P.372-17 Figure 10, quiet sun
+                // 2 area model (better accuracy)
+                // For f < 5 GHz:   T_sun = 28,056 × f^(-0.86)  [K]
+                // For f ≥ 5 GHz:   T_sun = 11,811 × f^(-0.12)  [K]
+                T_moon       = 0.0; // Neglected at this frequency
+                T_earth      = 0.0; // Neglected at this frequency
+                T_background = SimpleAntenna::getBrightnessTemperatureFromData("Sun",   this->frequency) + CMB_TEMPERATURE;
+                // T = 596 × f^(-1.85) K  0.1 GHz (1e8) ≤ f ≤ 10 GHz (1e10)
+                // T_gal = 510 / f²  [K] 0.1 GHz (1e8) ≤ f ≤ 2 GHz (2e9)
+                // T_gal = 3 K          f > 2 GHz (2e9)
+            } else if (this->frequency <= 2e9) {                     // Frequency used <= 2 GHz
+                // Assume galactic background radiation, sun, earth, moon and CMB contribute to sky brightness temperature
+                T_sun        = SimpleAntenna::getBrightnessTemperatureFromData("Sun",   this->frequency);   // [K] Get sun brightness temperature from data file
+                T_moon       = SimpleAntenna::getBrightnessTemperatureFromData("Moon",  this->frequency);   // [K] Get moon brightness temperature from data file
+                T_earth      = SimpleAntenna::getBrightnessTemperatureFromData("Earth", this->frequency);   // [K] Get earth brightness temperature from data file
+                T_background = CMB_TEMPERATURE; // [K] Cosmic Microwave Background temperature
+            }
+
+            // 1: If this->frequency > 2 GHz,
+            //     ==>assume only sun and CMB contribute to sky brightness temperature (rest is neglectable ITU-R P.372-17 4.1)
+            //     ==> T_b = 10^b * f^m
+            //     ==> T_gal = 10^(-0.315579335781) * f^(-2.6332944) // TODO recheck this -> AI found T_gal = 400.0 * (f / 1)
+            // 2: If this->frequency <= 2 GHz, assume galactic background radiation, sun, earth, moon and CMB contribute to sky brightness temperature
+            //     ==> Calculate contribution from Moon, Earth and Sun based on spice data (position)
+            //     ==> Calculate the from Haslam map at 408 MHz and scale to frequency of interest (ITU-R P.372-17 eq: 16)
+            //     ==> T_b = T_b_408MHz * (f / 408e6)^-2.7 + T_CMB
+            //     ==> Add contribution from Earth and Moon and sun if in view
+
+            double T_b = 33.0; // [K] Sky brightness temperature at 408 MHz due to galactic background radiation TODO TEMP
+            // Background radiation from frequency (ITU-R P.372-17, eq: 16)
+            double T_sky_background = T_b * pow((this->frequency / 408e6), -CMB_TEMPERATURE) + CMB_TEMPERATURE; // [K] Sky brightness temperature due to galactic background radiation
+
+            // Check if Earth is in view
+            // Background radiation from earth (ITU-R P.372-17, eq: 14)
+//            double T_earth_background = epsilon_earth * T_earth + rho_earth * T_atm; // [K] Sky brightness temperature due to earth radiation
+
+            // Check if Moon is in view
+            return T_sky_background; // + T_earth_background + T_moon; // [K] Total sky brightness temperature
             // TODO future expansion
             // 1: Calculate how much (solid angle) of the antenna FOV is occupied by celestial body(s)
             // 2: Get the temperature of the celestial body(s) (from spice or constant?)
@@ -203,15 +361,15 @@ double SimpleAntenna::calculateTsky()
             //       Source for brightness temp: https://casaguides.nrao.edu/index.php/Solar_System_Models_in_CASA_4.0
         } else {                             // Spice message is NOT linked
             // Sky brightness temperature uniform (Ground antenna pointing direction is determined in "link-budget" module)
-            T_sky = CMB_TEMPERATURE + 10.0;  // Cosmic Microwave Background temperature + 10K for other background sources (earth / sun / moon / distance celestial bodies)
-            // T_sky = T_CMB + T_atm (1 - exp(-tau_0 / sin(elevation))) tau_0 = zenith optical depth (depends on frequency and atmospheric conditions)
+            T_sky = T_background;  // Cosmic Microwave Background temperature + 100K for other background sources (earth / sun / moon / distance celestial bodies)
         }
     } else if (this->environment == AntennaTypes::EnvironmentType::ENVIRONMENT_EARTH) {
         // Ground based antenna
         T_sky = CMB_TEMPERATURE + 286.0; // Simplified model (TODO, improve and make it dependent on pointing direction)
         // Potential imporvement: Introduce antenna pointing direction for ground based antennas
+        // T_sky = T_CMB + T_atm (1 - exp(-tau_0 / sin(elevation))) tau_0 = zenith optical depth (depends on frequency and atmospheric conditions)
     }
-    return T_sky;
+    return T_earth + T_moon + T_sun + T_background;
 }
 
 double SimpleAntenna::calculateTambient()
@@ -219,14 +377,14 @@ double SimpleAntenna::calculateTambient()
     double T_Ambient;
     if (this->environment == AntennaTypes::EnvironmentType::ENVIRONMENT_SPACE) {
         // Space environment
-        T_Ambient = 3.0; // TODO improve with "eclipse" conditions based on sun/earth/moon position
+        T_Ambient = 200.0; // [K]  TODO improve with "eclipse" conditions based on sun/earth/moon position
     } else if (this->environment == AntennaTypes::EnvironmentType::ENVIRONMENT_EARTH) {
         // Ground environment
-        // Simplified ISA model (TODO, improve with real atmospheric model)
         double altitude = sqrt(this->groundState.r_LP_N[0] * this->groundState.r_LP_N[0] +
                                this->groundState.r_LP_N[1] * this->groundState.r_LP_N[1] +
                                this->groundState.r_LP_N[2] * this->groundState.r_LP_N[2]) - REQ_EARTH; // [m] Altitude above spherical Earth surface
-        T_Ambient       = 288.15 - 0.0065 * altitude; // [K] Ambient temperature based on altitude (ISA) (TODO IMPROVE IF NECESSARY OTHERWISE REMOVE "TODO")
+        // ITU-R P.835-6 eq. 1 (assumption altitude of ground station always < 11 km) | TODO: Update with ITU library once available
+        T_Ambient       = 288.15 - 0.0065 * altitude;                                                  // [K] Ambient temperature based on altitude (ISA)
     }
     return T_Ambient;
 }
@@ -287,7 +445,7 @@ void SimpleAntenna::populateOutputMsg(AntennaOutMsgPayload *output)
 void SimpleAntenna::calculateAntennaPositionAndOrientation()
 {
     if (this->environment == AntennaTypes::EnvironmentType::ENVIRONMENT_SPACE) {
-        // Space environment
+        // SPACE environment
         // Calculate the antenna position in N frame
         Eigen::MRPd     sigma_BN  = cArray2EigenMRPd(this->scState.sigma_BN);           // Convert c-array to Eigen MRP
         Eigen::Matrix3d dcm_NB    = sigma_BN.toRotationMatrix().transpose();            // Calculate DCM_NB from MRP_BN
@@ -299,18 +457,15 @@ void SimpleAntenna::calculateAntennaPositionAndOrientation()
         this->dcm_NA              = dcm_NB * this->sigma_BA.toRotationMatrix();         // DCM from A-frame to N-frame:   dcm_AN = dcm_NB * dcm_BA
         this->sigma_NA            = eigenC2MRP(this->dcm_NA);                           // Convert DCM to MRP
 
-        // Antenna boresight vector in {N} frame
-//        this->n_A_N               = this->dcm_NA * Eigen::Vector3d::UnitZ();          // boresight along antenna z-axis
-
         // Calculate the antenna velocity in the N frame (stub )
-        this->v_AN = cArray2EigenVector3d(this->scState.v_BN_N);                        //TODO Future implementation (transport theorem?) (for now antenna velocity = spacecraft velocity)
+        this->v_AN = cArray2EigenVector3d(this->scState.v_BN_N);                        // antenna velocity in N-frame (assumed same as spacecraft velocity)
     } else if (this->environment == AntennaTypes::EnvironmentType::ENVIRONMENT_EARTH) {
-        // Ground environment
+        // GROUND environment
         // Antenna position and orientation are defined in the groundState message
-        this->r_AN_N   = cArray2EigenVector3d(this->groundState.r_LN_N);
+        this->r_AN_N   = cArray2EigenVector3d(this->groundState.r_LN_N);                // Antenna position in N frame
         this->v_AN     = Eigen::Vector3d::Zero();                                       // TODO groundState message does not have velocity yet should be velocity of ground station in N frame
 
-        this->r_AP_N   = cArray2EigenVector3d(this->groundState.r_LP_N);
+        this->r_AP_N   = cArray2EigenVector3d(this->groundState.r_LP_N);                // Antenna position in P frame
     }
 }
 

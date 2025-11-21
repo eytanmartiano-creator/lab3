@@ -1,0 +1,55 @@
+{
+  "BrightnessTemperatures": [
+   {
+      "Sun": [
+        {
+        "LowerBoundFrequency_Hz": 5e7,
+        "BrightnessTemperature_K": 1e6,
+        "Notes": "Solar radio emission varies with activity"
+        },
+        {
+        "LowerBoundFrequency_Hz": 2e8,
+        "BrightnessTemperature_K": 1e6,
+        "Notes": "Approx 1e6 K between 50 MHz and 200 MHz"
+        },
+        {
+        "LowerBoundFrequency_Hz": 1e10,
+        "BrightnessTemperature_K": 1e4,
+        "Notes": "Solar radio emission varies with activity"
+        }
+      ]
+    },
+    {
+      "Moon": [
+        {
+        "LowerBoundFrequency_Hz": 1e6,
+        "BrightnessTemperature_K": 280.0,
+        "Notes": "Consider full moon brightness temperature (new moon ~ 140 K)"
+        },
+        {
+        "Frequency_Hz": 1e9,
+        "BrightnessTemperature_K": 230.0,
+        "Notes": "Average brightness temperature"
+        }
+      ]
+    },
+    {
+      "Earth": [
+        {
+        "LowerBoundFrequency_Hz": 1e0,
+        "BrightnessTemperature_K": 150.0,
+        "Notes": "Educated guess from ITU-R P.372-17 Figure 6 and 7"
+        }
+      ]
+    },
+    {
+      "GalacticBackground": [
+        {
+        "LowerBoundFrequency_Hz": 1e5,
+        "BrightnessTemperature_K": 10.0,
+        "Notes": "Average brightness temperature of the galactic background "
+        }
+      ]
+    }
+  ]
+}
