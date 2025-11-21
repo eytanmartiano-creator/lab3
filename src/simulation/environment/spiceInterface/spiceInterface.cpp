@@ -561,6 +561,8 @@ SpiceKernel::~SpiceKernel() noexcept
 {
     if (!loadSucceeded) return;
 
+    std::lock_guard<std::mutex> lock(mutex);
+
     SpiceErrorModeGuard guard;
     unload_c(path.c_str());
     if (failed_c())
