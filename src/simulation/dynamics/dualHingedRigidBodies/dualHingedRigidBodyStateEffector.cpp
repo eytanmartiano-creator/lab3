@@ -291,9 +291,10 @@ void DualHingedRigidBodyStateEffector::updateContributions(double integTime, Bac
     Eigen::Vector3d gravTorquePan2PntH2_P = -this->d2 * this->sHat21_P.cross(this->mass2 * g_P);
 
     // - Sum of forces and torques
-    Eigen::Vector3d externalForce_S2 = (this->dcm_S2P * gravForcePan2_P) + attBodyForce_S2;
-    Eigen::Vector3d externalTorque_S1 = (this->dcm_S1P * gravTorquePan1PntH1_P) + attBodyTorquePntS1_S1;
-    Eigen::Vector3d externalTorque_S2 = (this->dcm_S2P * gravTorquePan2PntH2_P) + attBodyTorquePntS2_S2;
+    Eigen::Vector3d externalForce_S1 = attBodyForce_S1;
+    Eigen::Vector3d externalForcePan2_S2 = (this->dcm_S2P * gravForcePan2_P) + attBodyForce_S2;
+    Eigen::Vector3d externalTorquePan1PntS1_S1 = (this->dcm_S1P * gravTorquePan1PntH1_P) + attBodyTorquePntS1_S1;
+    Eigen::Vector3d externalTorquePan2PntS2_S2 = (this->dcm_S2P * gravTorquePan2PntH2_P) + attBodyTorquePntS2_S2;
 
     // - Define omegaBN_S
     this->omega_BN_B = omega_BN_B;
@@ -320,10 +321,13 @@ void DualHingedRigidBodyStateEffector::updateContributions(double integTime, Bac
     this->matrixGDHRB.row(0) = -(this->IPntS1_S1(1,1)*this->sHat12_P.transpose() - this->mass1*this->d1*this->sHat13_P.transpose()*this->rTildeS1P_P - this->mass2*this->l1*this->sHat13_P.transpose()*this->rTildeS2P_P);
     this->matrixGDHRB.row(1) = -(this->IPntS2_S2(1,1)*this->sHat22_P.transpose() - this->mass2*this->d2*this->sHat23_P.transpose()*this->rTildeS2P_P);
 
+    Eigen::Matrix3d dcm_S1S2;
+    dcm_S1S2 = (this->dcm_S1P * this->dcm_S2P.transpose());
+
     this->vectorVDHRB(0) =
       -(this->IPntS1_S1(0, 0) - this->IPntS1_S1(2, 2)) * this->omega_PN_S1(2) * this->omega_PN_S1(0) + this->u1 -
       this->k1 * this->theta1 - this->c1 * this->theta1Dot + this->k2 * this->theta2 + this->c2 * this->theta2Dot +
-      this->sHat12_P.dot(externalTorque_S1) + this->l1 * this->sHat13_P.dot(externalForce_S2) -
+      this->sHat12_P.dot(externalTorquePan1PntS1_S1) + (this->l1 * this->sHat13_P.dot(externalForcePan2_S2)) + this->sHat23_P.dot(dcm_S1S2 * externalTorquePan2PntS2_S2) -
       this->mass1 * this->d1 * this->sHat13_P.transpose() *
         (2 * this->omegaTildePNLoc_P * this->rPrimeS1P_P +
          this->omegaTildePNLoc_P * this->omegaTildePNLoc_P * this->r_S1P_P) -
@@ -335,7 +339,7 @@ void DualHingedRigidBodyStateEffector::updateContributions(double integTime, Bac
 
     this->vectorVDHRB(1) =
       -(this->IPntS2_S2(0, 0) - this->IPntS2_S2(2, 2)) * this->omega_PN_S2(2) * this->omega_PN_S2(0) + this->u2 -
-      this->k2 * this->theta2 - this->c2 * this->theta2Dot + this->sHat22_P.dot(externalTorque_S2) -
+      this->k2 * this->theta2 - this->c2 * this->theta2Dot + this->sHat22_P.dot(externalTorquePan2PntS2_S2) -
       this->mass2 * this->d2 * this->sHat23_P.transpose() *
         (2 * this->omegaTildePNLoc_P * this->rPrimeS2P_P +
          this->omegaTildePNLoc_P * this->omegaTildePNLoc_P * this->r_S2P_P +
