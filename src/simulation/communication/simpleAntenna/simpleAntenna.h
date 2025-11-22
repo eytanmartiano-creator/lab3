@@ -27,6 +27,7 @@
 #include "architecture/utilities/astroConstants.h"
 #include "architecture/utilities/avsEigenSupport.h"
 #include "architecture/utilities/rigidBodyKinematics.h"
+#include "architecture/utilities/haslamBackgroundRadiation.h"
 
 #include "../_GeneralModuleFiles/AntennaDefinitions.h"
 #include "architecture/messaging/messaging.h"
@@ -37,19 +38,10 @@
 #include "architecture/msgPayloadDefC/SpicePlanetStateMsgPayload.h"
 #include "architecture/msgPayloadDefC/AntennaOutMsgPayload.h"
 
+
 //#include "simulation/power/_GeneralModuleFiles/powerNodeBase.h"
 
 #include "architecture/utilities/bskLogging.h"
-
-struct BrightnessDataPoint {
-    double frequency_Hz;
-    double brightnessTemp_K;
-};
-
-struct CelestialBodyData {
-    std::string                      bodyName;
-    std::vector<BrightnessDataPoint> dataPoints;
-};
 
 /*! @brief This module describes how the simple antenna model operates within the simulation environment.The purpose of this module is to provide a basic representation of antenna behavior for spacecraft communication systems.The antenna is based on a simple model (2D Gaussian beam pattern). The user is able to set gain, HPBW (elevation and azimuth), Tx and Rx power demand, radiation efficiency, bandwidth, noise temperature.If the antenna is in ground environment, atmospheric losses are computed based on the ITU-R P.676-12 model.In this case the user is able to set ambient pressure, temperature, humidity, oxygen and water vapor partial pressures (default values according to ISA).
  */
@@ -185,11 +177,11 @@ private:
     Eigen::Vector3d r_AN_N;                      //!< [-]     Antenna position in N frame
     Eigen::MRPd     sigma_AN;                    //!< [-]     Antenna orientation in N frame
     Eigen::Vector3d v_AN;                        //!< [-]     Antenna velocity in N frame (stub, future use)
-//    Eigen::Matrix3d dcm_NA;                      //!< [-]     DCM from Antenna {A} to Inertial {N} frame
     Eigen::Vector3d r_AB_B;                      //!< [-]     Antenna position relative to body frame
     Eigen::MRPd     sigma_AB;                    //!< [-]     Antenna orientation relative to body frame
     Eigen::Vector3d r_AP_N;                      //!< [m]     Position of the antenna wrt to the celestial body frame {P} (used for ground antennas only)
     Eigen::Vector3d r_AP_P;                      //!< [m]     Position of the antenna wrt to the celestial body frame {P} decomposed in {P} (used for ground antennas only)
     Eigen::Vector3d nhat_LP_N;                   //!< [-]     Surface normal vector from the target location in inertial coordinates (used for ground antennas only)
+//    HaslamMap       haslamMap;                   //!< [-]     Haslam sky map data structure (initialized on first use)
 };
 #endif

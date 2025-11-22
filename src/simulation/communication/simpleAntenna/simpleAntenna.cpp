@@ -26,85 +26,7 @@
 //TODO Calculate ambient temerature for space antenna based on spacecraft position / eclipse (assume sensible absorbtion properties)
 //TODO Calculate Sky brightness temperature for the ground antenna for angle (might has to be moved to link-budget)
 //TODO Calculate Sky brightness temperature for space antenna based on antenna attitude
-
-/* Read JSON file at initialization to get brightness temperature data for celestial bodies //TODO add to Reset function
-*/
-//double simpleAntenna::getCelestBrightnessTemperatures()
-//{
-// // Path to JSON file - adjust this to your actual file location
-//    const std::string jsonFilePath = "brightnessTemperatures.json";
-//
-//    std::ifstream file(jsonFilePath);
-//    if (!file.is_open()) {
-//        bskLogger.bskLog(BSK_WARNING, "SimpleAntenna: Could not open brightness temperature data file. Using default values.");
-//        return 0.0;
-//    }
-//
-//    // Read entire file into string
-//    std::string jsonContent((std::istreambuf_iterator<char>(file)), std::istreambuf_iterator<char>());
-//    file.close();
-//
-//    // Simple parsing - find the celestial body section
-//    size_t bodyPos = jsonContent.find("\"" + celestialBody + "\"");
-//    if (bodyPos == std::string::npos) {
-//        return 0.0; // Body not found
-//    }
-//
-//    // Find all temperature entries for this body
-//    size_t searchStart = bodyPos;
-//    double resultTemp = 0.0;
-//
-//    while (true) {
-//        // Find next LowerBoundFrequency entry
-//        size_t freqPos = jsonContent.find("\"LowerBoundFrequency_Hz\"", searchStart);
-//        if (freqPos == std::string::npos || freqPos > jsonContent.find("}", searchStart)) {
-//            // Check for exact frequency match (not lower bound)
-//            freqPos = jsonContent.find("\"Frequency_Hz\"", searchStart);
-//            if (freqPos == std::string::npos || freqPos > jsonContent.find("}", searchStart)) {
-//                break;
-//            }
-//        }
-//
-//        // Extract frequency value
-//        size_t colonPos = jsonContent.find(":", freqPos);
-//        size_t commaPos = jsonContent.find(",", colonPos);
-//        std::string freqStr = jsonContent.substr(colonPos + 1, commaPos - colonPos - 1);
-//
-//        // Remove whitespace
-//        freqStr.erase(0, freqStr.find_first_not_of(" \t\n\r"));
-//        freqStr.erase(freqStr.find_last_not_of(" \t\n\r") + 1);
-//
-//        double freqValue = std::stod(freqStr);
-//
-//        // Find corresponding temperature
-//        size_t tempPos = jsonContent.find("\"BrightnessTemperature_K\"", freqPos);
-//        if (tempPos != std::string::npos) {
-//            colonPos = jsonContent.find(":", tempPos);
-//            commaPos = jsonContent.find(",", colonPos);
-//            std::string tempStr = jsonContent.substr(colonPos + 1, commaPos - colonPos - 1);
-//
-//            // Remove whitespace
-//            tempStr.erase(0, tempStr.find_first_not_of(" \t\n\r"));
-//            tempStr.erase(tempStr.find_last_not_of(" \t\n\r") + 1);
-//
-//            double tempValue = std::stod(tempStr);
-//
-//            // Check if this frequency range applies
-//            if (frequency >= freqValue) {
-//                resultTemp = tempValue;
-//            }
-//        }
-//
-//        searchStart = commaPos;
-//
-//        // Check if we've reached the end of this body's data
-//        if (jsonContent.find("]", searchStart) < jsonContent.find("LowerBoundFrequency_Hz", searchStart)) {
-//            break;
-//        }
-//    }
-//
-//    return resultTemp;
-//}
+//TODO Could implement Bessel function power pattern for more realistic antenna model https://ipnpr.jpl.nasa.gov/progress_report/42-175/175E.pdf
 
 /*! This is the constructor for the module class.  It sets default variable
     values and initializes the various parts of the model */
@@ -135,7 +57,6 @@ SimpleAntenna::SimpleAntenna()
     this->r_AN_N       = Eigen::Vector3d::Zero();                     // [-]       Antenna position in N frame
     this->sigma_AN     = Eigen::MRPd::Identity();                     // [-]       Antenna orientation in N frame
     this->v_AN         = Eigen::Vector3d::Zero();                     // [-]       Antenna velocity in N frame (stub, future use)
-//    this->dcm_NA       = Eigen::Matrix3d::Identity();                 // [-]       DCM from Antenna {A} to Inertial {N} frame
     // SPACE
     this->r_AB_B       = Eigen::Vector3d::Zero();                     // [m]       Antenna position relative to body frame    (default aligned with body)
     this->sigma_AB     = Eigen::MRPd::Identity();                     // [-]       Antenna orientation relative to body frame (default aligned with body)
@@ -143,6 +64,8 @@ SimpleAntenna::SimpleAntenna()
     this->r_AP_N       = Eigen::Vector3d::Zero();                     // [m]       Position of the antenna wrt to the celestial body frame {P} (used for ground antennas only)
     this->r_AP_P       = Eigen::Vector3d::Zero();                     // [m]       Position of the antenna wrt to the celestial body frame {P} decomposed in {P} (used for ground antennas only)
     this->nhat_LP_N    = Eigen::Vector3d::Zero();                     // [-]       Surface normal vector from the target location in inertial coordinates (used for ground antennas only)
+    // Antenna Noise
+    //this->haslamMap    = {};                                          // Haslam sky map data structure (initialized on first use)
 }
 
 /*! This method is used to reset the module and checks that required input messages are connected.
@@ -226,6 +149,12 @@ void SimpleAntenna::initializeAntenna()
         bskLogger.bskLog(BSK_ERROR, "SimpleAntenna: Unable to determine environment. Please link either GroundState or scState message, not both.");
         this->environment = AntennaTypes::EnvironmentType::_ENVIRONMENT_UNKNOWN; // Unknown
     }
+
+    // Initialize Haslan background radiation map
+    if (this->spicePlanetStateInMsg.isLinked() && this->environment == AntennaTypes::EnvironmentType::ENVIRONMENT_SPACE) {
+        // Make sure HaslamMap is initialized
+        HaslamMap::getInstance().initialize();
+    }
 }
 
 /*! This is the main method that gets called every time the module is updated.  Provide an appropriate description.
@@ -281,6 +210,7 @@ double SimpleAntenna::calculateTsky()
                 // =>assume only sun and CMB contribute to sky brightness temperature (rest is neglectable according to ITU-R P.372-17 4.1)
                 if (this->frequency >= 5e9) {
                     T_sun = 11811.0 * pow((this->frequency * 1e-9), -0.12); // [K] Approximation from ITU-R P.372-17 Figure 10, quiet sun // TODO REDO THIS
+                    T_galaxy    = CMB_TEMPERATURE + pow(10, 0.9926) * pow((this->frequency * 1e-9), -3.444197); // [K] Cosmic Microwave Background temperature + galactic background radiation // TODO recheck this -> AI found T_gal = 400.0 * (f / 1)
                     // T = 24,207 * f^(-0.92) + 5,400 K  0.1 GHz < f ≤ 100 GHz
                 } else if (this->frequency < 5e9) {
                     T_sun = 28056.0 * pow((this->frequency * 1e-9), -0.86); // [K] Approximation from ITU-R P.372-17 Figure 10, quiet sun // TODO REDO THIS
@@ -289,6 +219,7 @@ double SimpleAntenna::calculateTsky()
                 T_moon       = 0.0; // Neglected at this frequency (ITU-R P.372-17 4.1)
                 T_earth      = 0.0; // Neglected at this frequency (ITU-R P.372-17 4.1)
                 T_galaxy     = CMB_TEMPERATURE;
+                HaslamMap::getInstance().getBrightnessTemperature(this->sigma_AN, this->HPBW);
             } else if (this->frequency <= 2e9) {                     // Frequency used <= 2 GHz
                 // Assume galactic background radiation, sun, earth, moon and CMB contribute to sky brightness temperature
 //                T_sun        = SimpleAntenna::getBrightnessTemperatureFromData("Sun",   this->frequency);   // [K] Get sun brightness temperature from data file
