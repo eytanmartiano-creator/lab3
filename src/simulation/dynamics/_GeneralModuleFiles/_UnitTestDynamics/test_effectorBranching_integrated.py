@@ -220,7 +220,7 @@ def effectorBranchingIntegratedTest(show_plots, stateEffector, isParent, dynamic
     unitTestSim.SetProgressBar(True)
 
     # Create test thread
-    timestep = 0.001
+    timestep = 0.0001
     testProcessRate = macros.sec2nano(timestep)  # update process rate update time
     testProc = unitTestSim.CreateNewProcess(unitProcessName)
     testProc.addTask(unitTestSim.CreateNewTask(unitTaskName, testProcessRate))
