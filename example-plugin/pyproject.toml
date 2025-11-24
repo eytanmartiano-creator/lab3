@@ -1,0 +1,19 @@
+[build-system]
+requires = ["setuptools>=70"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "bsk-example-plugin"
+version = "0.1.0"
+description = "Example Basilisk plugin showcasing Python-based registration."
+readme = "README.md"
+requires-python = ">=3.8"
+dependencies = ["bsk"]
+authors = [{ name = "Basilisk Developers" }]
+license = { text = "ISC" }
+
+[project.entry-points."basilisk.plugins"]
+example = "bsk_example_plugin.simple:register"
+
+[tool.setuptools.packages.find]
+where = ["src"]
