@@ -721,6 +721,19 @@ else()
       "from Basilisk.architecture import messaging # ensure recorders() work without first importing messaging\n")
 endif()
 
+file(MAKE_DIRECTORY "${CMAKE_BINARY_DIR}/Basilisk/modules")
+configure_file(
+  "${CMAKE_SOURCE_DIR}/Basilisk/modules/__init__.py"
+  "${CMAKE_BINARY_DIR}/Basilisk/modules/__init__.py"
+  COPYONLY
+)
+
+file(MAKE_DIRECTORY "${CMAKE_BINARY_DIR}/bsk_core")
+file(GLOB BSK_CORE_SOURCES "${CMAKE_SOURCE_DIR}/bsk_core/*.py" "${CMAKE_SOURCE_DIR}/bsk_core/**")
+if(BSK_CORE_SOURCES)
+  create_symlinks("${CMAKE_BINARY_DIR}/bsk_core" ${BSK_CORE_SOURCES})
+endif()
+
 # TODO: Iterate through all dist directories and add __init__.py's where they don't exist
 file(
   GLOB_RECURSE DIST_DIRECTORIES

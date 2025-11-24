@@ -1,0 +1,25 @@
+[build-system]
+requires = ["scikit-build-core>=0.9.3", "pybind11>=2.12"]
+build-backend = "scikit_build_core.build"
+
+[project]
+name = "bsk-example-plugin-cpp"
+version = "0.1.0"
+description = "Example Basilisk plugin implemented with a pybind11-backed C++ factory."
+readme = "README.md"
+requires-python = ">=3.9"
+dependencies = ["bsk"]
+authors = [{ name = "Basilisk Developers" }]
+license = { text = "ISC" }
+
+[project.entry-points."basilisk.plugins"]
+example_cpp = "bsk_example_plugin_cpp.register:register"
+
+[tool.scikit-build]
+wheel.py-api = "cp38"
+
+[tool.scikit-build.cmake]
+minimum-version = "3.18"
+
+[tool.scikit-build.install]
+components = ["python", "extensions"]
