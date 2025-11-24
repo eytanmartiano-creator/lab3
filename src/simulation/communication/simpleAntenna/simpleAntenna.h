@@ -98,6 +98,10 @@ public: //Functions
     Eigen::Vector3d getAntennaPositionCelestialBodyInertialFrame() const {return this->r_AP_N;}
     /** get antenna position wrt to celestial body decomposed in {P}-frame **/
     Eigen::Vector3d getAntennaPositionCelestialBodyPlanetFrame() const {return this->r_AP_P;}
+    /** get surface normal vector from target location in inertial coordinates **/
+    Eigen::Vector3d getAntennaTargetLocationNormalInertialFrame() const {return this->nhat_LP_N;}
+    /** getter for `useHaslamMap` property */
+    bool getUseHaslamMap() const {return this->useHaslamMap;}
 
     //Setters
     /** setter for `antennaState` property */
@@ -123,6 +127,8 @@ public: //Functions
     void setAntennaPositionBodyFrame(Eigen::Vector3d);
     /** setter for `sigma_AB` property */
     void setAntennaOrientationBodyFrame(Eigen::MRPd);
+    /** setter for `useHaslamMap` property */
+    void setUseHaslamMap(bool);
 
 private:
     void initializeAntenna();
@@ -182,6 +188,6 @@ private:
     Eigen::Vector3d r_AP_N;                      //!< [m]     Position of the antenna wrt to the celestial body frame {P} (used for ground antennas only)
     Eigen::Vector3d r_AP_P;                      //!< [m]     Position of the antenna wrt to the celestial body frame {P} decomposed in {P} (used for ground antennas only)
     Eigen::Vector3d nhat_LP_N;                   //!< [-]     Surface normal vector from the target location in inertial coordinates (used for ground antennas only)
-//    HaslamMap       haslamMap;                   //!< [-]     Haslam sky map data structure (initialized on first use)
+    bool            useHaslamMap;                //!< [-]     Flag to use Haslam sky map data structure (slower but more accurate)
 };
 #endif

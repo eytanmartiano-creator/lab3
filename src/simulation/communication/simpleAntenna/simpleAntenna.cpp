@@ -20,6 +20,7 @@
 #include <cstring>
 #include <math.h>
 #include "simulation/communication/simpleAntenna/simpleAntenna.h"
+#include "architecture/utilities/brightnessTemperatureSolarSystem.hpp"
 
 //TODO calculate ground antenna pointing direction based on ground location normal vector and antenna orientation (this might has to be moved to link-budget)
 //TODO Calculate ambient temperature for the ground antenna
@@ -65,7 +66,7 @@ SimpleAntenna::SimpleAntenna()
     this->r_AP_P       = Eigen::Vector3d::Zero();                     // [m]       Position of the antenna wrt to the celestial body frame {P} decomposed in {P} (used for ground antennas only)
     this->nhat_LP_N    = Eigen::Vector3d::Zero();                     // [-]       Surface normal vector from the target location in inertial coordinates (used for ground antennas only)
     // Antenna Noise
-    //this->haslamMap    = {};                                          // Haslam sky map data structure (initialized on first use)
+    this->useHaslamMap = false;                                       // Haslam sky map data structure (initialized on first use)
 }
 
 /*! This method is used to reset the module and checks that required input messages are connected.
@@ -208,25 +209,27 @@ double SimpleAntenna::calculateTsky()
             // TODO: Yumeka is working on this
             if (this->frequency > 2e9 || this->frequency < 1e11) { // Frequency used > 2 GHz
                 // =>assume only sun and CMB contribute to sky brightness temperature (rest is neglectable according to ITU-R P.372-17 4.1)
-                if (this->frequency >= 5e9) {
-                    T_sun = 11811.0 * pow((this->frequency * 1e-9), -0.12); // [K] Approximation from ITU-R P.372-17 Figure 10, quiet sun // TODO REDO THIS
-                    T_galaxy    = CMB_TEMPERATURE + pow(10, 0.9926) * pow((this->frequency * 1e-9), -3.444197); // [K] Cosmic Microwave Background temperature + galactic background radiation // TODO recheck this -> AI found T_gal = 400.0 * (f / 1)
-                    // T = 24,207 * f^(-0.92) + 5,400 K  0.1 GHz < f ≤ 100 GHz
-                } else if (this->frequency < 5e9) {
-                    T_sun = 28056.0 * pow((this->frequency * 1e-9), -0.86); // [K] Approximation from ITU-R P.372-17 Figure 10, quiet sun // TODO REDO THIS
-                    // T = 24,207 * f^(-0.92) + 5,400 K  0.1 GHz < f ≤ 100 GHz
+                T_sun   = getBrightnessTemperatureFromData("Sun", this->frequency); // [K] Approximation from ITU-R P.372-17 Figure 10, quiet sun // TODO REDO THIS
+                T_moon  = 0.0;                                                      // [K] Neglected at this frequency (ITU-R P.372-17 4.1)
+                T_earth = 0.0;                                                      // [K] Neglected at this frequency (ITU-R P.372-17 4.1)
+                if (this->useHaslamMap) {
+                    // Get sky brightness temperature from Haslam map at 408 MHz and scale to frequency of interest
+                    double T_b_408MHz = HaslamMap::getInstance().getBrightnessTemperature(this->sigma_AN, this->HPBW);
+                    T_galaxy          = HaslamMap::getInstance().scaleToFrequency(T_b_408MHz, this->frequency);
+                } else {
+                    T_galaxy = getBrightnessTemperatureFromData("Galaxy", this->frequency) + CMB_TEMPERATURE; // [K] Get galaxy brightness temperature from data file
                 }
-                T_moon       = 0.0; // Neglected at this frequency (ITU-R P.372-17 4.1)
-                T_earth      = 0.0; // Neglected at this frequency (ITU-R P.372-17 4.1)
-                T_galaxy     = CMB_TEMPERATURE;
-                HaslamMap::getInstance().getBrightnessTemperature(this->sigma_AN, this->HPBW);
-            } else if (this->frequency <= 2e9) {                     // Frequency used <= 2 GHz
-                // Assume galactic background radiation, sun, earth, moon and CMB contribute to sky brightness temperature
-//                T_sun        = SimpleAntenna::getBrightnessTemperatureFromData("Sun",   this->frequency);   // [K] Get sun brightness temperature from data file
-//                T_moon       = SimpleAntenna::getBrightnessTemperatureFromData("Moon",  this->frequency);   // [K] Get moon brightness temperature from data file
-//                T_earth      = SimpleAntenna::getBrightnessTemperatureFromData("Earth", this->frequency);   // [K] Get earth brightness temperature from data file
-                T_galaxy = CMB_TEMPERATURE; // [K] Cosmic Microwave Background temperature
-                // T_gal = 510 / f²  [K] 0.1 GHz (1e8) ≤ f ≤ 2 GHz (2e9)
+            } else if (this->frequency <= 2e9) { // Frequency used <= 2 GHz
+                T_sun   = getBrightnessTemperatureFromData("Sun", this->frequency);    // [K] Get sun brightness temperature from data file
+                T_earth = getBrightnessTemperatureFromData("Earth", this->frequency);  // [K] Get earth brightness temperature from data file
+                T_moon  = getBrightnessTemperatureFromData("Moon", this->frequency);   // [K] Get moon brightness temperature from data file
+                // Get sky brightness temperature from Haslam map at 408 MHz and scale to frequency of interest
+                if (this->useHaslamMap) {
+                    double T_b_408MHz = HaslamMap::getInstance().getBrightnessTemperature(this->sigma_AN, this->HPBW);
+                    T_galaxy          = HaslamMap::getInstance().scaleToFrequency(T_b_408MHz, this->frequency);
+                } else {
+                    T_galaxy = getBrightnessTemperatureFromData("Galaxy", this->frequency) + CMB_TEMPERATURE; // [K] Get galaxy brightness temperature from data file
+                }
             }
 
             // 1: If this->frequency > 2 GHz,
@@ -475,4 +478,8 @@ void SimpleAntenna::setAntennaPositionBodyFrame(Eigen::Vector3d var) {
 }
 void SimpleAntenna::setAntennaOrientationBodyFrame(Eigen::MRPd var) {
     this->sigma_AB = var;
+}
+
+void SimpleAntenna::setUseHaslamMap(bool var) {
+    this->useHaslamMap = var;
 }
