@@ -77,6 +77,7 @@ from Basilisk.utilities import macros
 from Basilisk.utilities import orbitalMotion
 from Basilisk.utilities import simIncludeGravBody
 from Basilisk.architecture import astroConstants
+from Basilisk.utilities.supportData.dataFetcher import get_path, DataFile
 
 from Basilisk import __path__
 bskPath = __path__[0]
@@ -112,8 +113,8 @@ def run(show_plots):
     gravFactory = simIncludeGravBody.gravBodyFactory()
     planet = gravFactory.createEarth()
     planet.isCentralBody = True  # ensure this is the central gravitational body
-
-    planet.useSphericalHarmonicsGravityModel(bskPath + '/supportData/LocalGravData/GGM03S-J2-only.txt', 2)
+    ggm03s_path = get_path(DataFile.LocalGravData.GGM03S_J2_only)
+    planet.useSphericalHarmonicsGravityModel(str(ggm03s_path), 2)
     mu = planet.mu
     # setup Spice interface for some solar system bodies
     timeInitString = '2020 MAY 21 18:28:03 (UTC)'

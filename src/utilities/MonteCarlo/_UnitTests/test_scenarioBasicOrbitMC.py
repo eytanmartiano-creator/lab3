@@ -37,6 +37,7 @@ from Basilisk.utilities import orbitalMotion
 from Basilisk.utilities import simIncludeGravBody
 from Basilisk.utilities import macros
 from Basilisk.utilities import SimulationBaseClass
+from Basilisk.utilities.supportData.dataFetcher import get_path, DataFile
 import shutil
 import matplotlib.pyplot as plt
 import numpy as np
@@ -78,9 +79,8 @@ def myCreationFunction():
     gravFactory = simIncludeGravBody.gravBodyFactory()
     planet = gravFactory.createEarth()
     planet.isCentralBody = True
-    planet.useSphericalHarmonicsGravityModel(bskPath + '/supportData/LocalGravData/GGM03S-J2-only.txt'
-                                        , 2
-                                        )
+    ggm03s_path = get_path(DataFile.LocalGravData.GGM03S_J2_only)
+    planet.useSphericalHarmonicsGravityModel(str(ggm03s_path), 2)
     scObject.gravField.gravBodies = spacecraft.GravBodyVector([planet])
 
     # Setup the orbit using classical orbit elements

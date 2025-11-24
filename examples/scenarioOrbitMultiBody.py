@@ -116,6 +116,7 @@ from Basilisk.architecture import astroConstants
 # attempt to import vizard
 from Basilisk.utilities import vizSupport
 from Basilisk.utilities.pyswice_spk_utilities import spkRead
+from Basilisk.utilities.supportData.dataFetcher import get_path, DataFile
 
 bskPath = __path__[0]
 
@@ -186,7 +187,8 @@ def run(show_plots, scCase):
     # Other possible ways to access specific gravity bodies include the below
     #   earth = gravBodies['earth']
     #   earth = gravFactory.createEarth()
-    gravBodies['earth'].useSphericalHarmonicsGravityModel(bskPath + '/supportData/LocalGravData/GGM03S.txt', 100)
+    ggm03s_path = get_path(DataFile.LocalGravData.GGM03S)
+    gravBodies['earth'].useSphericalHarmonicsGravityModel(str(ggm03s_path), 100)
 
     # The configured gravitational bodies are added to the spacecraft dynamics with the usual command:
     gravFactory.addBodiesTo(scObject)
@@ -227,16 +229,21 @@ def run(show_plots, scCase):
     #       all required SPICE libraries must be included when setting up and loading
     #       SPICE kernals in Python.
     if scCase == 'NewHorizons':
-        scEphemerisFileName = 'nh_pred_od077.bsp'
+        scEphemerisPath = get_path(DataFile.EphemerisData.nh_pred_od077)
         scSpiceName = 'NEW HORIZONS'
     else:  # default case
-        scEphemerisFileName = 'hst_edited.bsp'
         scSpiceName = 'HUBBLE SPACE TELESCOPE'
-    pyswice.furnsh_c(spiceObject.SPICEDataPath + scEphemerisFileName)  # Hubble Space Telescope data
-    pyswice.furnsh_c(spiceObject.SPICEDataPath + 'de430.bsp')  # solar system bodies
-    pyswice.furnsh_c(spiceObject.SPICEDataPath + 'naif0012.tls')  # leap second file
-    pyswice.furnsh_c(spiceObject.SPICEDataPath + 'de-403-masses.tpc')  # solar system masses
-    pyswice.furnsh_c(spiceObject.SPICEDataPath + 'pck00010.tpc')  # generic Planetary Constants Kernel
+        scEphemerisPath = get_path(DataFile.EphemerisData.hst_edited)
+
+    pyswice.furnsh_c(str(scEphemerisPath))  # Hubble Space Telescope data
+    de430_path = get_path(DataFile.EphemerisData.de430)
+    naif0012_path = get_path(DataFile.EphemerisData.naif0012)
+    de403masses_path = get_path(DataFile.EphemerisData.de_403_masses)
+    pck00010_path = get_path(DataFile.EphemerisData.pck00010)
+    pyswice.furnsh_c(str(de430_path))  # solar system bodies
+    pyswice.furnsh_c(str(naif0012_path))  # leap second file
+    pyswice.furnsh_c(str(de403masses_path))  # solar system masses
+    pyswice.furnsh_c(str(pck00010_path))  # generic Planetary Constants Kernel
 
     #
     #   Setup spacecraft initial states
@@ -432,11 +439,11 @@ def run(show_plots, scCase):
     #  unload the SPICE libraries that were loaded by the pyswice utility and the spiceObject earlier
     #
     gravFactory.unloadSpiceKernels()
-    pyswice.unload_c(scEphemerisFileName)
-    pyswice.unload_c(spiceObject.SPICEDataPath + 'de430.bsp')  # solar system bodies
-    pyswice.unload_c(spiceObject.SPICEDataPath + 'naif0012.tls')  # leap second file
-    pyswice.unload_c(spiceObject.SPICEDataPath + 'de-403-masses.tpc')  # solar system masses
-    pyswice.unload_c(spiceObject.SPICEDataPath + 'pck00010.tpc')  # generic Planetary Constants Kernel
+    pyswice.unload_c(str(scEphemerisPath))
+    pyswice.unload_c(str(de430_path))  # solar system bodies
+    pyswice.unload_c(str(naif0012_path))  # leap second file
+    pyswice.unload_c(str(de403masses_path))  # solar system masses
+    pyswice.unload_c(str(pck00010_path))  # generic Planetary Constants Kernel
 
     # each test method requires a single assert method to be called
     # this check below just makes sure no sub-test failures were found

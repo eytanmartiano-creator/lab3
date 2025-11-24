@@ -40,6 +40,7 @@ from Basilisk.utilities import unitTestSupport
 from Basilisk.utilities import SimulationBaseClass
 from Basilisk.simulation import spiceInterface
 from Basilisk.utilities import macros
+from Basilisk.utilities.supportData.dataFetcher import get_path, DataFile
 
 # provide a unique test method name, starting with test_
 def test_unitSpiceSc(show_plots):
@@ -74,7 +75,8 @@ def unitSpiceSc(show_plots):
     spiceObject.addSpacecraftNames(spiceInterface.StringVector(scNames))
     spiceObject.UTCCalInit = dateSpice
     spiceObject.zeroBase = "earth"
-    spiceObject.loadSpiceKernel("hst_edited.bsp", bskPath + '/supportData/EphemerisData/')
+    hst_edited_path = get_path(DataFile.EphemerisData.hst_edited)
+    spiceObject.loadSpiceKernel(hst_edited_path.name, hst_edited_path.parent)
 
     TotalSim.AddModelToTask(unitTaskName, spiceObject)
 
@@ -86,7 +88,7 @@ def unitSpiceSc(show_plots):
     TotalSim.ExecuteSimulation()
 
     # unload spice kernel
-    spiceObject.unloadSpiceKernel("hst_edited.bsp", bskPath + '/supportData/EphemerisData/')
+    spiceObject.unloadSpiceKernel(hst_edited_path.name, hst_edited_path.parent)
 
     # set truth
     truthPosition = np.array([-5855529.540348052, 1986110.860522791, -3116764.7117067943])

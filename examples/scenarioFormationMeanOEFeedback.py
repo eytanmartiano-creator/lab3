@@ -83,6 +83,7 @@ from Basilisk.utilities import simIncludeGravBody
 from Basilisk.utilities import unitTestSupport
 from Basilisk.utilities import vizSupport
 from Basilisk.architecture import astroConstants
+from Basilisk.utilities.supportData.dataFetcher import get_path, DataFile
 
 bskPath = __path__[0]
 fileName = os.path.basename(os.path.splitext(__file__)[0])
@@ -131,7 +132,8 @@ def run(show_plots, useClassicElem, numOrbits):
     earth = gravFactory.createEarth()
     earth.isCentralBody = True
     mu = earth.mu
-    earth.useSphericalHarmonicsGravityModel(bskPath + '/supportData/LocalGravData/GGM03S.txt', 2)
+    ggm03s_path = get_path(DataFile.LocalGravData.GGM03S)
+    earth.useSphericalHarmonicsGravityModel(str(ggm03s_path), 2)
     gravFactory.addBodiesTo(scObject)
     gravFactory.addBodiesTo(scObject2)
 

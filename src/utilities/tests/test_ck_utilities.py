@@ -21,7 +21,10 @@ import pytest
 from Basilisk.simulation import spacecraft
 from Basilisk.utilities import SimulationBaseClass, macros, pyswice_ck_utilities, simIncludeGravBody, RigidBodyKinematics as rbk
 from Basilisk.topLevelModules import pyswice
-
+from Basilisk.utilities.supportData.dataFetcher import (
+    get_path,
+    DataFile,
+)
 
 @pytest.mark.timeout(30)  # seconds
 def test_ck_read_write(tmp_path, show_plots):
@@ -45,11 +48,11 @@ def test_ck_read_write(tmp_path, show_plots):
     scObject.hub.omega_BN_BInit = [[0.01], [-0.01], [0.03]]
 
     # Load up the leap second and spacecraft SPICE kernels
-    gravFactory = simIncludeGravBody.gravBodyFactory()
     timeInit = 'FEB 01, 2021 12:00:00 (UTC)'
-    spiceObject = gravFactory.createSpiceInterface(time=timeInit)
-    pyswice.furnsh_c(spiceObject.SPICEDataPath + 'naif0011.tls')  # leap second file
-    pyswice.furnsh_c(spiceObject.SPICEDataPath + 'MVN_SCLKSCET.00000.tsc')  # spacecraft clock file
+    naif0011_path = get_path(DataFile.EphemerisData.naif0011)
+    mvn_sclk_path = get_path(DataFile.EphemerisData.MVN_SCLKSCET_00000)
+    pyswice.furnsh_c(str(naif0011_path))
+    pyswice.furnsh_c(str(mvn_sclk_path))
 
     scObjectLogger = scObject.scStateOutMsg.recorder(dynTaskRate)
     simulation.AddModelToTask(taskName, scObjectLogger)

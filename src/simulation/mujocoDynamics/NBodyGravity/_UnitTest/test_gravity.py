@@ -39,7 +39,7 @@ from Basilisk.utilities.pyswice_spk_utilities import spkRead
 from Basilisk.utilities import simIncludeGravBody
 from Basilisk.simulation import svIntegrators
 from Basilisk.simulation import spacecraft
-
+from Basilisk.utilities.supportData.dataFetcher import get_path, DataFile
 
 import numpy as np
 import matplotlib.pyplot as plt
@@ -393,9 +393,13 @@ def loadSatelliteTrajectory(utcCalInit: str, stopTimeSeconds: float, dtSeconds: 
     """Loads the trajectory of a GPS satellite from SPICE kernels from the
     given date (``utcCalInit``), for ``stopTimeSeconds`` seconds, with the position
     reported every ``dtSeconds`` seconds."""
+
+
+    de430_path = get_path(DataFile.EphemerisData.de430)
+    naif0012_path = get_path(DataFile.EphemerisData.naif0012)
     kernels = [
-        bskPath + "/supportData/EphemerisData/de430.bsp",
-        bskPath + "/supportData/EphemerisData/naif0012.tls",
+        str(de430_path),
+        str(naif0012_path),
         path + "/gnss_221111_221123_v01.bsp",
     ]
 
@@ -490,8 +494,9 @@ def test_gps(showPlots: bool, useSphericalHarmonics: bool, useThirdBodies: bool)
             sphericalHarmonicsGravityModel.SphericalHarmonicsGravityModel()
         )
         earthGravityModel.radEquator = 0.6378136300e7
+        ggm03s_path = get_path(DataFile.LocalGravData.GGM03S)
         earthGravityModel.loadFromFile(
-            bskPath + "/supportData/LocalGravData/GGM03S.txt", 4
+            str(ggm03s_path), 4
         )  # J4 should be plenty
     else:
         earthGravityModel = pointMassGravityModel.PointMassGravityModel()
@@ -632,9 +637,8 @@ def test_mujocoVsSpacecraft(
     gravBodies = gravFactory.createBodies(bodies)
     gravBodies["earth"].isCentralBody = True
     if useSphericalHarmonics:
-        gravBodies["earth"].useSphericalHarmonicsGravityModel(
-            bskPath + "/supportData/LocalGravData/GGM03S.txt", 4
-        )
+        ggm03s_path = get_path(DataFile.LocalGravData.GGM03S)
+        gravBodies["earth"].useSphericalHarmonicsGravityModel(str(ggm03s_path), 4)
 
     # A decorator that times how long the function takes and
     # prints it to the console
@@ -664,9 +668,7 @@ def test_mujocoVsSpacecraft(
 
         # Create spice interface and add to task
         if useSpice:
-            gravFactory.createSpiceInterface(
-                bskPath + "/supportData/EphemerisData/", utcCalInit
-            )
+            gravFactory.createSpiceInterface(time=utcCalInit)
             gravFactory.spiceObject.zeroBase = "Earth"
             scSim.AddModelToTask("test", gravFactory.spiceObject, 10)
 

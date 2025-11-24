@@ -139,6 +139,7 @@ from Basilisk.topLevelModules import pyswice
 from Basilisk.utilities import (SimulationBaseClass, macros, orbitalMotion,
                                 simIncludeGravBody, unitTestSupport, vizSupport)
 from Basilisk.utilities.pyswice_spk_utilities import spkRead
+from Basilisk.utilities.supportData.dataFetcher import get_path, DataFile
 
 bskPath = __path__[0]
 fileName = os.path.basename(os.path.splitext(__file__)[0])
@@ -199,10 +200,14 @@ def run(lagrangePoint, nOrbits, timestep, showPlots=True):
     scSim.AddModelToTask(simTaskName, spiceObject, 1)
 
     # Import SPICE ephemeris data into the python environment
-    pyswice.furnsh_c(spiceObject.SPICEDataPath + 'de430.bsp')  # solar system bodies
-    pyswice.furnsh_c(spiceObject.SPICEDataPath + 'naif0012.tls')  # leap second file
-    pyswice.furnsh_c(spiceObject.SPICEDataPath + 'de-403-masses.tpc')  # solar system masses
-    pyswice.furnsh_c(spiceObject.SPICEDataPath + 'pck00010.tpc')  # generic Planetary Constants Kernel
+    de430_path = get_path(DataFile.EphemerisData.de430)
+    naif0012_path = get_path(DataFile.EphemerisData.naif0012)
+    de403masses_path = get_path(DataFile.EphemerisData.de_403_masses)
+    pck00010_path = get_path(DataFile.EphemerisData.pck00010)
+    pyswice.furnsh_c(str(de430_path))  # solar system bodies
+    pyswice.furnsh_c(str(naif0012_path))  # leap second file
+    pyswice.furnsh_c(str(de403masses_path))  # solar system masses
+    pyswice.furnsh_c(str(pck00010_path))  # generic Planetary Constants Kernel
 
     # Set spacecraft ICs
     # Use Earth data
@@ -372,11 +377,10 @@ def run(lagrangePoint, nOrbits, timestep, showPlots=True):
 
     # Unload spice libraries
     gravFactory.unloadSpiceKernels()
-    pyswice.unload_c(spiceObject.SPICEDataPath + 'de430.bsp')  # solar system bodies
-    pyswice.unload_c(spiceObject.SPICEDataPath + 'naif0012.tls')  # leap second file
-    pyswice.unload_c(spiceObject.SPICEDataPath + 'de-403-masses.tpc')  # solar system masses
-    pyswice.unload_c(spiceObject.SPICEDataPath + 'pck00010.tpc')  # generic Planetary Constants Kernel
-
+    pyswice.unload_c(str(de430_path))
+    pyswice.unload_c(str(naif0012_path))
+    pyswice.unload_c(str(de403masses_path))
+    pyswice.unload_c(str(pck00010_path))
     return figureList
 
 

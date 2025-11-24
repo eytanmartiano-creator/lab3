@@ -40,6 +40,7 @@ from Basilisk.utilities import orbitalMotion as om
 from Basilisk.architecture import messaging
 from Basilisk.simulation.gravityEffector import loadGravFromFileToList
 from Basilisk.architecture.bskLogging import BasiliskError
+from Basilisk.utilities.supportData.dataFetcher import get_path, DataFile
 
 #script to check spherical harmonics calcs out to 20th degree
 #Uses coefficient from Vallado tables D-1
@@ -77,7 +78,8 @@ def computeGravityTo20(positionVector):
     sList = np.zeros(maxDegree+2)
     muEarth = 0.
     radEarth = 0.
-    [cList, sList, muEarth, radEarth]  = loadGravFromFileToList(path + '/GGM03S.txt', maxDegree+2)
+    ggm03s_path = get_path(DataFile.LocalGravData.GGM03S)
+    [cList, sList, muEarth, radEarth]  = loadGravFromFileToList(str(ggm03s_path), maxDegree+2)
 
     r = np.linalg.norm(positionVector)
     rHat = positionVector / r
@@ -167,7 +169,9 @@ def independentSphericalHarmonics(show_plots):
 
     spherHarm = gravityEffector.SphericalHarmonics()
 
-    gravityEffector.loadGravFromFile(path + '/GGM03S.txt', spherHarm, 20)
+       
+    ggm03s_path = get_path(DataFile.LocalGravData.GGM03S)
+    gravityEffector.loadGravFromFile(str(ggm03s_path), spherHarm, 20)
     gravCheck = computeGravityTo20([15000., 10000., 6378.1363E3])
     spherHarm.initializeParameters()
     gravOut = spherHarm.computeField([[15000.0], [10000.0], [(6378.1363) * 1.0E3]], 20, True)
@@ -238,7 +242,8 @@ def sphericalHarmonics(show_plots):
         testFailCount += 1
         testMessages.append("2D vector not input appropriately to spherical harmonics")
 
-    gravityEffector.loadGravFromFile(path + '/GGM03S.txt', spherHarm, 20)
+    ggm03s_path = get_path(DataFile.LocalGravData.GGM03S)
+    gravityEffector.loadGravFromFile(str(ggm03s_path), spherHarm, 20)
     spherHarm.initializeParameters()
     gravOut = spherHarm.computeField([[0.0], [0.0], [(6378.1363)*1.0E3]], 20, True)
     gravMag = np.linalg.norm(np.array(gravOut))
@@ -318,7 +323,8 @@ def singleGravityBody(show_plots):
     gravBody1 = gravityEffector.GravBodyData()
     gravBody1.planetName = "earth_planet_data"
     gravBody1.isCentralBody = False
-    gravBody1.useSphericalHarmonicsGravityModel(path + '/GGM03S.txt', 60)
+    ggm03s_path = get_path(DataFile.LocalGravData.GGM03S)
+    gravBody1.useSphericalHarmonicsGravityModel(str(ggm03s_path), 60)
     gravBody1.planetBodyInMsg.subscribeTo(SpiceObject.planetStateOutMsgs[0])
 
     # Use the python spice utility to load in spacecraft SPICE ephemeris data
@@ -326,11 +332,16 @@ def singleGravityBody(show_plots):
     #       separate from the earlier SPICE setup that was loaded to BSK.  This is why
     #       all required SPICE libraries must be included when setting up and loading
     #       SPICE kernals in Python.
-    pyswice.furnsh_c(bskPath + '/supportData/EphemerisData/de430.bsp')
-    pyswice.furnsh_c(bskPath + '/supportData/EphemerisData/naif0012.tls')
-    pyswice.furnsh_c(bskPath + '/supportData/EphemerisData/de-403-masses.tpc')
-    pyswice.furnsh_c(bskPath + '/supportData/EphemerisData/pck00010.tpc')
-    pyswice.furnsh_c(path + '/hst_edited.bsp')
+    de430_path = get_path(DataFile.EphemerisData.de430)
+    naif0012_path = get_path(DataFile.EphemerisData.naif0012)
+    de403masses_path = get_path(DataFile.EphemerisData.de_403_masses)
+    pck00010_path = get_path(DataFile.EphemerisData.pck00010)
+    hst_edited_path = get_path(DataFile.EphemerisData.hst_edited)
+    pyswice.furnsh_c(str(de430_path))
+    pyswice.furnsh_c(str(naif0012_path))
+    pyswice.furnsh_c(str(de403masses_path)) 
+    pyswice.furnsh_c(str(pck00010_path))  
+    pyswice.furnsh_c(str(hst_edited_path))
 
     SpiceObject.UTCCalInit = "2012 MAY 1 00:02:00.184"
     stringCurrent = SpiceObject.UTCCalInit
@@ -380,11 +391,16 @@ def singleGravityBody(show_plots):
     snippetContent = '{:1.1e}'.format(accuracy)  # write formatted LATEX string to file to be used by auto-documentation.
     unitTestSupport.writeTeXSnippet(snippetName, snippetContent, path) #write formatted LATEX string to file to be used by auto-documentation.
 
-    pyswice.unload_c(bskPath + '/supportData/EphemerisData/de430.bsp')
-    pyswice.unload_c(bskPath + '/supportData/EphemerisData/naif0012.tls')
-    pyswice.unload_c(bskPath + '/supportData/EphemerisData/de-403-masses.tpc')
-    pyswice.unload_c(bskPath + '/supportData/EphemerisData/pck00010.tpc')
-    pyswice.unload_c(path + '/hst_edited.bsp')
+    de430_path = get_path(DataFile.EphemerisData.de430)
+    naif0012_path = get_path(DataFile.EphemerisData.naif0012)
+    de403masses_path = get_path(DataFile.EphemerisData.de_403_masses)
+    pck00010_path = get_path(DataFile.EphemerisData.pck00010)
+    hst_edited_path = get_path(DataFile.EphemerisData.hst_edited)
+    pyswice.unload_c(str(de430_path))
+    pyswice.unload_c(str(naif0012_path))
+    pyswice.unload_c(str(de403masses_path))
+    pyswice.unload_c(str(pck00010_path))
+    pyswice.unload_c(str(hst_edited_path))
 
 
     if testFailCount == 0:

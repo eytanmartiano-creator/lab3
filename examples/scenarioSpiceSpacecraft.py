@@ -84,6 +84,7 @@ from Basilisk.utilities import SimulationBaseClass
 from Basilisk.utilities import unitTestSupport  # general support file with common unit test functions
 import matplotlib.pyplot as plt
 from Basilisk.utilities import macros
+from Basilisk.utilities.supportData.dataFetcher import get_path, DataFile
 
 # import simulation related support
 from Basilisk.simulation import spacecraft
@@ -171,7 +172,8 @@ def run(show_plots):
     spiceObject.zeroBase = 'Earth'
     scNames = ["HUBBLE SPACE TELESCOPE"]
     spiceObject.addSpacecraftNames(messaging.StringVector(scNames))
-    spiceObject.loadSpiceKernel("hst_edited.bsp", bskPath + '/supportData/EphemerisData/')
+    hst_edited_path = get_path(DataFile.EphemerisData.hst_edited)
+    spiceObject.loadSpiceKernel(hst_edited_path.name, str(hst_edited_path.parent))
 
     # need spice to run before spacecraft module as it provides the spacecraft translational states
     scSim.AddModelToTask(simTaskName, spiceObject)
@@ -270,7 +272,7 @@ def run(show_plots):
 
     # unload custom Spice kernel
     gravFactory.unloadSpiceKernels()
-    spiceObject.unloadSpiceKernel("hst_edited.bsp", bskPath + '/supportData/EphemerisData/')
+    spiceObject.unloadSpiceKernel(hst_edited_path.name, str(hst_edited_path.parent))
 
     #
     #   plot the results

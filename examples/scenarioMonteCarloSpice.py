@@ -72,6 +72,7 @@ from Basilisk.utilities.pyswice_spk_utilities import spkRead
 from Basilisk.simulation import spacecraft
 
 from Basilisk.utilities.MonteCarlo.Controller import Controller
+from Basilisk.utilities.supportData.dataFetcher import get_path, DataFile
 
 
 class MyController(Controller):
@@ -81,12 +82,18 @@ class MyController(Controller):
         # Uncomment the following block to cause this MC scenario to fail
         # due to an incorrect usage of the pyswice module
 
-        # dataPath = bskPath + "/supportData/EphemerisData/"
-        # pyswice.furnsh_c(dataPath + 'naif0011.tls')
-        # pyswice.furnsh_c(dataPath + 'pck00010.tpc')
-        # pyswice.furnsh_c(dataPath + 'de-403-masses.tpc')
-        # pyswice.furnsh_c(dataPath + 'de430.bsp')
-        # pyswice.furnsh_c(dataPath + 'hst_edited.bsp')
+        # naif0011_path = get_path(DataFile.EphemerisData.naif0011)
+        # pck00010_path = get_path(DataFile.EphemerisData.pck00010)
+        # de403_path  = get_path(DataFile.EphemerisData.de_403_masses)
+        # de430_path  = get_path(DataFile.EphemerisData.de430)
+        # hst_edited_path = get_path(DataFile.EphemerisData.hst_edited)
+
+        # self.scSpiceName = 'HUBBLE SPACE TELESCOPE'
+        # pyswice.furnsh_c(str(naif0011_path))
+        # pyswice.furnsh_c(str(pck00010_path))
+        # pyswice.furnsh_c(str(de403_path))
+        # pyswice.furnsh_c(str(de430_path))
+        # pyswice.furnsh_c(str(hst_edited_path))
 
 
 class MySimulation(SimulationBaseClass.SimBaseClass):
@@ -108,13 +115,18 @@ class MySimulation(SimulationBaseClass.SimBaseClass):
 
 
         # operate on pyswice
-        dataPath = bskPath + "/supportData/EphemerisData/"
+        naif0011_path = get_path(DataFile.EphemerisData.naif0011)
+        pck00010_path = get_path(DataFile.EphemerisData.pck00010)
+        de403_path  = get_path(DataFile.EphemerisData.de_403_masses)
+        de430_path  = get_path(DataFile.EphemerisData.de430)
+        hst_edited_path = get_path(DataFile.EphemerisData.hst_edited)
+
         self.scSpiceName = 'HUBBLE SPACE TELESCOPE'
-        pyswice.furnsh_c(dataPath + 'naif0011.tls')
-        pyswice.furnsh_c(dataPath + 'pck00010.tpc')
-        pyswice.furnsh_c(dataPath + 'de-403-masses.tpc')
-        pyswice.furnsh_c(dataPath + 'de430.bsp')
-        pyswice.furnsh_c(dataPath + 'hst_edited.bsp')
+        pyswice.furnsh_c(str(naif0011_path))
+        pyswice.furnsh_c(str(pck00010_path))
+        pyswice.furnsh_c(str(de403_path))
+        pyswice.furnsh_c(str(de430_path))
+        pyswice.furnsh_c(str(hst_edited_path))
 
         self.accessSpiceKernel()
 
@@ -145,11 +157,15 @@ def run():
 
     # Here is another example where it is allowable to run the python spice routines within a MC simulation setup
     #
-    # dataPath = bskPath + "/supportData/EphemerisData/"
-    # pyswice.furnsh_c(dataPath + 'naif0011.tls')
-    # pyswice.furnsh_c(dataPath + 'pck00010.tpc')
-    # pyswice.furnsh_c(dataPath + 'de-403-masses.tpc')
-    # pyswice.furnsh_c(dataPath + 'de430.bsp')
+    # naif0011_path = get_path(DataFile.EphemerisData.naif0011)
+    # pck00010_path = get_path(DataFile.EphemerisData.pck00010)
+    # de403_path  = get_path(DataFile.EphemerisData.de_403_masses)
+    # de430_path  = get_path(DataFile.EphemerisData.de430)
+
+    # pyswice.furnsh_c(str(naif0011_path))
+    # pyswice.furnsh_c(str(pck00010_path))
+    # pyswice.furnsh_c(str(de403_path))
+    # pyswice.furnsh_c(str(de430_path))
     #
     # startCalendarTime = '2012 AUG 05, 21:35:07.496 (UTC)'
     # startTimeArray = sim_model.new_doubleArray(1)
@@ -171,11 +187,15 @@ def executeScenario(sim):
 
     # Here is another example where it is allowable to run the python spice routines within a MC simulation setup
     #
-    # dataPath = bskPath + "/supportData/EphemerisData/"
-    # pyswice.furnsh_c(dataPath + 'naif0011.tls')
-    # pyswice.furnsh_c(dataPath + 'pck00010.tpc')
-    # pyswice.furnsh_c(dataPath + 'de-403-masses.tpc')
-    # pyswice.furnsh_c(dataPath + 'de430.bsp')
+    # naif0011_path = get_path(DataFile.EphemerisData.naif0011)
+    # pck00010_path = get_path(DataFile.EphemerisData.pck00010)
+    # de403_path  = get_path(DataFile.EphemerisData.de_403_masses)
+    # de430_path  = get_path(DataFile.EphemerisData.de430)
+
+    # pyswice.furnsh_c(str(naif0011_path))
+    # pyswice.furnsh_c(str(pck00010_path))
+    # pyswice.furnsh_c(str(de403_path))
+    # pyswice.furnsh_c(str(de430_path))
 
     sim.ExecuteSimulation()
 

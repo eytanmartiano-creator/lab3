@@ -96,6 +96,7 @@ from Basilisk.utilities import RigidBodyKinematics
 from Basilisk.utilities import (SimulationBaseClass, macros, simIncludeGravBody)
 from Basilisk.utilities import orbitalMotion
 from Basilisk.utilities import unitTestSupport
+from Basilisk.utilities.supportData.dataFetcher import get_path, DataFile
 
 # The path to the location of Basilisk
 # Used to get the location of supporting data.
@@ -344,7 +345,8 @@ def run(show_plots):
     asteroid.isCentralBody = True
 
     nSpherHarm = 14
-    asteroid.useSphericalHarmonicsGravityModel(bskPath + "/supportData/LocalGravData/VESTA20H.txt", nSpherHarm)
+    vesta_path = get_path(DataFile.LocalGravData.VESTA20H)
+    asteroid.useSphericalHarmonicsGravityModel(str(vesta_path), nSpherHarm)
     asteroid.planetBodyInMsg.subscribeTo(gravBodyEphem.planetOutMsgs[0])
 
     # create an ephemeris converter
