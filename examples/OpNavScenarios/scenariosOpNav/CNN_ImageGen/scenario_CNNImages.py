@@ -31,6 +31,7 @@ import sys
 from Basilisk.utilities import RigidBodyKinematics as rbk
 # Import utilities
 from Basilisk.utilities import orbitalMotion, macros, unitTestSupport
+from Basilisk.utilities.supportData.dataFetcher import get_path, DataFile
 
 filename = inspect.getframeinfo(inspect.currentframe()).filename
 path = os.path.dirname(os.path.abspath(filename))
@@ -185,10 +186,14 @@ def run(TheScenario, runLog):
     TheScenario.vizard.kill()
 
     spice = TheScenario.get_DynModel().spiceObject
-    spice.unloadSpiceKernel(spice.SPICEDataPath, 'de430.bsp')
-    spice.unloadSpiceKernel(spice.SPICEDataPath, 'naif0012.tls')
-    spice.unloadSpiceKernel(spice.SPICEDataPath, 'de-403-masses.tpc')
-    spice.unloadSpiceKernel(spice.SPICEDataPath, 'pck00010.tpc')
+    de430_path = get_path(DataFile.EphemerisData.de430)
+    naif0012_path = get_path(DataFile.EphemerisData.naif0012)
+    de403masses_path = get_path(DataFile.EphemerisData.de_403_masses)
+    pck00010_path = get_path(DataFile.EphemerisData.pck00010)
+    spice.unloadSpiceKernel(str(de430_path))
+    spice.unloadSpiceKernel(str(naif0012_path))
+    spice.unloadSpiceKernel(str(de403masses_path))
+    spice.unloadSpiceKernel(str(pck00010_path))
 
     return
 

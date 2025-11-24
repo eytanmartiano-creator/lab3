@@ -152,6 +152,7 @@ from Basilisk.utilities import SimulationBaseClass
 from Basilisk.utilities import macros, simIncludeGravBody
 from Basilisk.utilities import orbitalMotion as om
 from Basilisk.utilities import unitTestSupport  # general support file with common unit test functions
+from Basilisk.utilities.supportData.dataFetcher import DataFile, get_path
 
 bskPath = __path__[0]
 fileNameString = os.path.basename(os.path.splitext(__file__)[0])
@@ -292,8 +293,9 @@ def run(show_plots, albedoData, multipleInstrument, multiplePlanet, useEclipse, 
     setupCSS(CSS1)
 
     if albedoData:
-        dataPath = os.path.abspath(bskPath + "/supportData/AlbedoData/")
-        fileName = "Earth_ALB_2018_CERES_All_5x5.csv"
+        albedo_path = get_path(DataFile.AlbedoData.Earth_ALB_2018_CERES_All_5x5)
+        dataPath = str(albedo_path.parent)
+        fileName = albedo_path.name
         albModule.addPlanetandAlbedoDataModel(pl1Msg, dataPath, fileName)
     else:
         ALB_avg = 0.5

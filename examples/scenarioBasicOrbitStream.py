@@ -95,6 +95,7 @@ from Basilisk.utilities import (SimulationBaseClass, macros, orbitalMotion,
 from Basilisk.simulation import simSynch
 from Basilisk.architecture import messaging
 from Basilisk.simulation import thrusterDynamicEffector
+from Basilisk.utilities.supportData.dataFetcher import get_path, DataFile
 try:
     from Basilisk.simulation import vizInterface
 except ImportError:
@@ -162,13 +163,15 @@ def run(show_plots, liveStream, broadcastStream, timeStep, orbitCase, useSpheric
         planet = gravFactory.createMarsBarycenter()
         planet.isCentralBody = True           # ensure this is the central gravitational body
         if useSphericalHarmonics:
-            planet.useSphericalHarmonicsGravityModel(bskPath + '/supportData/LocalGravData/GGM2BData.txt', 100)
+            ggm2b_path = get_path(DataFile.LocalGravData.GGM2BData)
+            planet.useSphericalHarmonicsGravityModel(str(ggm2b_path), 100)
 
     else:  # Earth
         planet = gravFactory.createEarth()
         planet.isCentralBody = True          # ensure this is the central gravitational body
         if useSphericalHarmonics:
-            planet.useSphericalHarmonicsGravityModel(bskPath + '/supportData/LocalGravData/GGM03S-J2-only.txt', 2)
+            ggm03s_j2_only_path = get_path(DataFile.LocalGravData.GGM03S_J2_only)
+            planet.useSphericalHarmonicsGravityModel(str(ggm03s_j2_only_path), 2)
     mu = planet.mu
 
     # attach gravity model to spacecraft

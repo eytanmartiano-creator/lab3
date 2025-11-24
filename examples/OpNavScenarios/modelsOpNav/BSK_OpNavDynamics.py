@@ -43,6 +43,7 @@ from Basilisk.utilities import macros as mc
 from Basilisk.utilities import simIncludeThruster, simIncludeRW, simIncludeGravBody
 from Basilisk.utilities import unitTestSupport
 from Basilisk.utilities import vizSupport
+from Basilisk.utilities.supportData.dataFetcher import get_path, DataFile
 
 bskPath = __path__[0]
 filename = inspect.getframeinfo(inspect.currentframe()).filename
@@ -212,21 +213,25 @@ class BSKDynamicModels():
         self.mars = 2
         self.jupiter = 3
 
+        ggm2b_path = get_path(DataFile.LocalGravData.GGM2BData)
         gravBodies['mars barycenter'].useSphericalHarmonicsGravityModel(
-            bskPath + '/supportData/LocalGravData/GGM2BData.txt', 2)
+            str(ggm2b_path), 2)
 
         self.gravFactory.addBodiesTo(self.scObject)
-        self.gravFactory.createSpiceInterface(bskPath + '/supportData/EphemerisData/',
-                                              timeInitString,
+        self.gravFactory.createSpiceInterface(time=timeInitString,
                                               epochInMsg=True)
 
         self.gravFactory.spiceObject.referenceBase = "J2000"
         self.gravFactory.spiceObject.zeroBase = 'mars barycenter'
 
-        pyswice.furnsh_c(self.gravFactory.spiceObject.SPICEDataPath + 'de430.bsp')  # solar system bodies
-        pyswice.furnsh_c(self.gravFactory.spiceObject.SPICEDataPath + 'naif0012.tls')  # leap second file
-        pyswice.furnsh_c(self.gravFactory.spiceObject.SPICEDataPath + 'de-403-masses.tpc')  # solar system masses
-        pyswice.furnsh_c(self.gravFactory.spiceObject.SPICEDataPath + 'pck00010.tpc')  # generic Planetary Constants
+        de430_path = get_path(DataFile.EphemerisData.de430)
+        naif0012_path = get_path(DataFile.EphemerisData.naif0012)
+        de403masses_path = get_path(DataFile.EphemerisData.de_403_masses)
+        pck00010_path = get_path(DataFile.EphemerisData.pck00010)
+        pyswice.furnsh_c(str(de430_path))  # solar system bodies
+        pyswice.furnsh_c(str(naif0012_path))  # leap second file
+        pyswice.furnsh_c(str(de403masses_path))  # solar system masses
+        pyswice.furnsh_c(str(pck00010_path))  # generic Planetary Constants Kernel
 
     def SetEclipseObject(self):
         self.eclipseObject.sunInMsg.subscribeTo(self.gravFactory.spiceObject.planetStateOutMsgs[self.sun])

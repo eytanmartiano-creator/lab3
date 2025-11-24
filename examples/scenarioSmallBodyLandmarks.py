@@ -142,6 +142,7 @@ from Basilisk.utilities import orbitalMotion
 from Basilisk.utilities import simIncludeGravBody
 from Basilisk.utilities import RigidBodyKinematics
 from Basilisk.utilities import unitTestSupport  # general support file with common unit test functions
+from Basilisk.utilities.supportData.dataFetcher import get_path, DataFile
 
 # attempt to import vizard
 from Basilisk.utilities import vizSupport
@@ -385,8 +386,8 @@ def run(show_plots, useBatch):
     extFTObject.cmdTorqueInMsg.subscribeTo(mrpControl.cmdTorqueOutMsg)
 
     # Prepare 100 landmarks distribution
-    polyFile = bskPath + '/supportData/LocalGravData/eros007790.tab'
-    vert_list, face_list, n_vert, n_face = loadPolyFromFileToList(polyFile)
+    poly_path = get_path(DataFile.LocalGravData.eros007790)
+    vert_list, face_list, n_vert, n_face = loadPolyFromFileToList(str(poly_path))
     n_lmk = 100
     pos_lmk, normal_lmk = landmark_distribution(vert_list, face_list, n_vert, n_face, n_lmk)
 

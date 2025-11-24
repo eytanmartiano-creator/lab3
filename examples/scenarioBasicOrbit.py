@@ -221,6 +221,7 @@ from Basilisk.simulation import spacecraft
 # import general simulation support files
 from Basilisk.utilities import (SimulationBaseClass, macros, orbitalMotion,
                                 simIncludeGravBody, unitTestSupport, vizSupport)
+from Basilisk.utilities.supportData.dataFetcher import get_path, DataFile
 
 # always import the Basilisk messaging support
 
@@ -289,7 +290,8 @@ def run(show_plots, orbitCase, useSphericalHarmonics, planetCase):
         planet = gravFactory.createMarsBarycenter()
         planet.isCentralBody = True           # ensure this is the central gravitational body
         if useSphericalHarmonics:
-            planet.useSphericalHarmonicsGravityModel(bskPath + '/supportData/LocalGravData/GGM2BData.txt', 100)
+            ggm2b_path = get_path(DataFile.LocalGravData.GGM2BData)
+            planet.useSphericalHarmonicsGravityModel(str(ggm2b_path), 100)
 
     else:  # Earth
         planet = gravFactory.createEarth()
@@ -298,7 +300,8 @@ def run(show_plots, orbitCase, useSphericalHarmonics, planetCase):
             # If extra customization is required, see the createEarth() macro to change additional values.
             # For example, the spherical harmonics are turned off by default.  To engage them, the following code
             # is used
-            planet.useSphericalHarmonicsGravityModel(bskPath + '/supportData/LocalGravData/GGM03S-J2-only.txt', 2)
+            ggm03s_j2_only_path = get_path(DataFile.LocalGravData.GGM03S_J2_only)
+            planet.useSphericalHarmonicsGravityModel(str(ggm03s_j2_only_path), 2)
 
             # The value 2 indicates that the first two harmonics, excluding the 0th order harmonic,
             # are included.  This harmonics data file only includes a zeroth order and J2 term.
