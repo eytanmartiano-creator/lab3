@@ -21,6 +21,8 @@
 from __future__ import annotations
 
 import importlib
+import sys
+import types
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Callable
@@ -153,6 +155,50 @@ def test_example_plugin_discovery(monkeypatch, reset_registry):
     modules_pkg = importlib.import_module("Basilisk.modules")
     cls = modules_pkg.ExamplePluginModule
     instance = cls()
+    instance.Reset(0)
+    instance.UpdateState(0, 0)
+    assert instance.reset_called is True
+    assert instance.update_called is True
+
+
+def test_example_cpp_plugin_discovery(monkeypatch, reset_registry):
+    repo_root = Path(__file__).resolve().parents[2]
+    plugin_src = repo_root / "example-plugin-cpp" / "src" / "python"
+    if not plugin_src.exists():
+        pytest.skip("C++ example plugin sources missing")
+
+    monkeypatch.syspath_prepend(str(plugin_src))
+
+    class StubExampleCppModule:
+        def __init__(self):
+            self.reset_called = False
+            self.update_called = False
+
+        def Reset(self, current_sim_nanos):
+            self.reset_called = True
+
+        def UpdateState(self, current_sim_nanos, call_time):
+            self.update_called = True
+
+    def stub_factory():
+        return StubExampleCppModule()
+
+    stub_extension = types.SimpleNamespace(create_factory=lambda: stub_factory)
+    monkeypatch.setitem(sys.modules, "bsk_example_plugin_cpp._example_cpp", stub_extension)
+
+    entry_point = plugins.metadata.EntryPoint(
+        name="example_cpp",
+        value="bsk_example_plugin_cpp.register:register",
+        group=plugins.ENTRY_POINT_GROUP,
+    )
+    monkeypatch.setattr(plugins, "_iter_plugin_entry_points", lambda: [entry_point])
+
+    registry = plugins.load_all_plugins()
+    assert "ExampleCppFactory" in registry.factories
+
+    modules_pkg = importlib.import_module("Basilisk.modules")
+    factory = modules_pkg.ExampleCppFactory
+    instance = factory()
     instance.Reset(0)
     instance.UpdateState(0, 0)
     assert instance.reset_called is True
