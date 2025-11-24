@@ -36,6 +36,7 @@ from Basilisk.utilities import orbitalMotion as om
 from Basilisk.utilities import simIncludeGravBody
 from Basilisk.utilities import unitTestSupport
 from Basilisk.architecture import bskLogging
+from Basilisk.utilities.supportData.dataFetcher import DataFile, get_path
 
 bskPath = __path__[0]
 
@@ -96,11 +97,14 @@ def unitAlbedo(show_plots, planetCase, modelType, useEclipse):
     albModule = albedo.Albedo()
     albModule.ModelTag = "Albedo_0"
     if modelType == 'ALBEDO_DATA':
-        dataPath = os.path.abspath(bskPath + "/supportData/AlbedoData/")
-        if planetCase == 'earth':
-            fileName = "Earth_ALB_2018_CERES_All_10x10.csv"
-        else:
-            fileName = "Mars_ALB_TES_10x10.csv"
+        dataFile = (
+            DataFile.AlbedoData.Earth_ALB_2018_CERES_All_10x10
+            if planetCase == "earth"
+            else DataFile.AlbedoData.Mars_ALB_TES_10x10
+        )
+        data = get_path(dataFile)
+        fileName = data.name
+        dataPath = str(data.parent)
         albModule.addPlanetandAlbedoDataModel(planetInMsg, dataPath, fileName)
     else:
         ALB_avg = 0.5

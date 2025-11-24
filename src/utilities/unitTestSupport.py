@@ -26,6 +26,8 @@ import pytest
 from Basilisk.architecture import bskUtilities
 from Basilisk.architecture import messaging
 from Basilisk.topLevelModules import pyswice
+from Basilisk.utilities.supportData.dataFetcher import get_path, DataFile
+
 
 mpl.rc("figure", facecolor="white")
 mpl.rc('xtick', labelsize=9)
@@ -513,12 +515,13 @@ def timeStringToGregorianUTCMsg(DateSpice, **kwargs):
         dataPath = bskPath + '/supportData/EphemerisData/'  # default value
 
     # load spice kernel and convert the string into a UTC date/time string
-    pyswice.furnsh_c(dataPath + 'naif0012.tls')
+    naif0012_path = get_path(DataFile.EphemerisData.naif0012)
+    pyswice.furnsh_c(str(naif0012_path))
     et = pyswice.new_doubleArray(1)
     pyswice.str2et_c(DateSpice, et)
     etEpoch = pyswice.doubleArray_getitem(et, 0)
     ep1 = pyswice.et2utc_c(etEpoch, 'C', 6, 255, "Yo")
-    pyswice.unload_c(dataPath + 'naif0012.tls')  # leap second file
+    pyswice.unload_c(str(naif0012_path))
 
     try:
         # convert UTC string to datetime object

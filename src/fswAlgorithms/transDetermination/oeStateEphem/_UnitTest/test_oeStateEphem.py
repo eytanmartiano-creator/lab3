@@ -31,6 +31,7 @@ from Basilisk.utilities import macros
 from Basilisk.utilities import orbitalMotion
 from Basilisk.utilities import unitTestSupport
 from Basilisk.utilities.pyswice_spk_utilities import spkRead
+from Basilisk.utilities.supportData.dataFetcher import get_path, DataFile
 
 filename = inspect.getframeinfo(inspect.currentframe()).filename
 path = os.path.dirname(os.path.abspath(filename))
@@ -74,16 +75,19 @@ def chebyPosFitAllTest(show_plots, validChebyCurveTime, anomFlag):
     centralBodyMu = 3.98574405096E14
 
     dateSpice = "2015 April 10, 00:00:00.0 TDB"
-    pyswice.furnsh_c(bskPath + '/supportData/EphemerisData/naif0012.tls')
+    naif0012_path = get_path(DataFile.EphemerisData.naif0012)
+    pyswice.furnsh_c(str(naif0012_path))
     et = pyswice.new_doubleArray(1)
     pyswice.str2et_c(dateSpice, et)
     etStart = pyswice.doubleArray_getitem(et, 0)
     etEnd = etStart + curveDurationSeconds
 
-    pyswice.furnsh_c(bskPath + '/supportData/EphemerisData/de430.bsp')
-    pyswice.furnsh_c(bskPath + '/supportData/EphemerisData/naif0012.tls')
-    pyswice.furnsh_c(bskPath + '/supportData/EphemerisData/de-403-masses.tpc')
-    pyswice.furnsh_c(bskPath + '/supportData/EphemerisData/pck00010.tpc')
+    de430_path = get_path(DataFile.EphemerisData.de430)
+    de403masses_path = get_path(DataFile.EphemerisData.de_403_masses)
+    pck00010_path = get_path(DataFile.EphemerisData.pck00010)
+    pyswice.furnsh_c(str(de430_path))
+    pyswice.furnsh_c(str(de403masses_path)) 
+    pyswice.furnsh_c(str(pck00010_path))
     pyswice.furnsh_c(path + '/TDRSS.bsp')
 
     tdrssPosList = []

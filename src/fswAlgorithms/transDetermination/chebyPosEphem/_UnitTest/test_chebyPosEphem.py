@@ -33,6 +33,8 @@ from Basilisk.utilities import macros
 from Basilisk.fswAlgorithms import chebyPosEphem
 from Basilisk.topLevelModules import pyswice
 from Basilisk.utilities.pyswice_spk_utilities import spkRead
+from Basilisk.utilities.supportData.dataFetcher import get_path, DataFile
+
 import matplotlib.pyplot as plt
 from Basilisk.architecture import messaging
 
@@ -79,7 +81,8 @@ def sineCosine(show_plots):
     sineValues = numpy.sin(angleSpace)*orbitRadius
     oopValues = numpy.sin(angleSpace) + orbitRadius
 
-    pyswice.furnsh_c(bskPath + '/supportData/EphemerisData/naif0012.tls')
+    naif0012_path = get_path(DataFile.EphemerisData.naif0012)
+    pyswice.furnsh_c(str(naif0012_path))
     et = pyswice.new_doubleArray(1)
 
     timeStringMid = '2019 APR 1 12:12:12.0 (UTC)'
@@ -167,17 +170,23 @@ def earthOrbitFit(show_plots):
     zeroBase = "Earth"
 
     dateSpice = "2015 February 10, 00:00:00.0 TDB"
-    pyswice.furnsh_c(bskPath + '/supportData/EphemerisData/naif0012.tls')
+    naif0012_path = get_path(DataFile.EphemerisData.naif0012)
+    pyswice.furnsh_c(str(naif0012_path))
     et = pyswice.new_doubleArray(1)
     pyswice.str2et_c(dateSpice, et)
     etStart = pyswice.doubleArray_getitem(et, 0)
     etEnd = etStart + curveDurationSeconds
 
-    pyswice.furnsh_c(bskPath + '/supportData/EphemerisData/de430.bsp')
-    pyswice.furnsh_c(bskPath + '/supportData/EphemerisData/naif0012.tls')
-    pyswice.furnsh_c(bskPath + '/supportData/EphemerisData/de-403-masses.tpc')
-    pyswice.furnsh_c(bskPath + '/supportData/EphemerisData/pck00010.tpc')
-    pyswice.furnsh_c(path + '/hst_edited.bsp')
+    de430_path = get_path(DataFile.EphemerisData.de430)
+    naif0012_path = get_path(DataFile.EphemerisData.naif0012)
+    de403masses_path = get_path(DataFile.EphemerisData.de_403_masses)
+    pck00010_path = get_path(DataFile.EphemerisData.pck00010)
+    hst_edited_path = get_path(DataFile.EphemerisData.hst_edited)
+    pyswice.furnsh_c(str(de430_path))
+    pyswice.furnsh_c(str(naif0012_path))
+    pyswice.furnsh_c(str(de403masses_path)) 
+    pyswice.furnsh_c(str(pck00010_path))  
+    pyswice.furnsh_c(str(hst_edited_path))
 
     hubblePosList = []
     hubbleVelList = []

@@ -37,6 +37,7 @@ from Basilisk.simulation import ephemerisConverter
 from Basilisk.simulation import planetEphemeris
 from Basilisk.simulation import spacecraft
 from Basilisk.utilities import simIncludeGravBody
+from Basilisk.utilities.supportData.dataFetcher import get_path, DataFile
 import pytest
 
 # uncomment this line is this test is to be skipped in the global unit test run, adjust message as needed
@@ -88,11 +89,12 @@ def singleGravityBody(show_plots):
     gravFactory = simIncludeGravBody.gravBodyFactory()
     gravBodies = gravFactory.createBodies(['earth', 'sun', 'moon', 'jupiter barycenter'])
     gravBodies['earth'].isCentralBody = True
-    gravBodies['earth'].useSphericalHarmonicsGravityModel(path + '/../_UnitTest/GGM03S.txt'
+    ggm03s_path = get_path(DataFile.LocalGravData.GGM03S)
+    gravBodies['earth'].useSphericalHarmonicsGravityModel(str(ggm03s_path)
                                         , 40
                                         )
     stringCurrent = "2016 MAY 1 00:32:30.0"
-    gravFactory.createSpiceInterface(bskPath +'/supportData/EphemerisData/', stringCurrent)
+    gravFactory.createSpiceInterface(time=stringCurrent)
     gravFactory.spiceObject.zeroBase = 'Earth'
 
     scObject.gravField.gravBodies = spacecraft.GravBodyVector(list(gravFactory.gravBodies.values()))
@@ -104,11 +106,16 @@ def singleGravityBody(show_plots):
     #       separate from the earlier SPICE setup that was loaded to BSK.  This is why
     #       all required SPICE libraries must be included when setting up and loading
     #       SPICE kernels in Python.
-    pyswice.furnsh_c(bskPath + '/supportData/EphemerisData/de430.bsp')
-    pyswice.furnsh_c(bskPath + '/supportData/EphemerisData/naif0012.tls')
-    pyswice.furnsh_c(bskPath + '/supportData/EphemerisData/de-403-masses.tpc')
-    pyswice.furnsh_c(bskPath + '/supportData/EphemerisData/pck00010.tpc')
-    pyswice.furnsh_c(path + '/../_UnitTest/hst_edited.bsp')
+    de430_path = get_path(DataFile.EphemerisData.de430)
+    naif0012_path = get_path(DataFile.EphemerisData.naif0012)
+    de403masses_path = get_path(DataFile.EphemerisData.de_403_masses)
+    pck00010_path = get_path(DataFile.EphemerisData.pck00010)
+    hst_edited_path = get_path(DataFile.EphemerisData.hst_edited)
+    pyswice.furnsh_c(str(de430_path))
+    pyswice.furnsh_c(str(naif0012_path))
+    pyswice.furnsh_c(str(de403masses_path))
+    pyswice.furnsh_c(str(pck00010_path))
+    pyswice.furnsh_c(str(hst_edited_path))
 
     unitTestSim.AddModelToTask(unitTaskName, scObject, 9)
 
@@ -162,11 +169,17 @@ def singleGravityBody(show_plots):
     posError = numpy.array(posError)
 
     gravFactory.unloadSpiceKernels()
-    pyswice.unload_c(bskPath + '/supportData/EphemerisData/de430.bsp')
-    pyswice.unload_c(bskPath + '/supportData/EphemerisData/naif0012.tls')
-    pyswice.unload_c(bskPath + '/supportData/EphemerisData/de-403-masses.tpc')
-    pyswice.unload_c(bskPath + '/supportData/EphemerisData/pck00010.tpc')
-    pyswice.unload_c(path + '/../_UnitTest/hst_edited.bsp')
+
+    de430_path = get_path(DataFile.EphemerisData.de430)
+    naif0012_path = get_path(DataFile.EphemerisData.naif0012)
+    de403masses_path = get_path(DataFile.EphemerisData.de_403_masses)
+    pck00010_path = get_path(DataFile.EphemerisData.pck00010)
+    hst_edited_path = get_path(DataFile.EphemerisData.hst_edited)
+    pyswice.unload_c(str(de430_path))
+    pyswice.unload_c(str(naif0012_path))
+    pyswice.unload_c(str(de403masses_path))
+    pyswice.unload_c(str(pck00010_path))
+    pyswice.unload_c(str(hst_edited_path))
 
     print(numpy.max(abs(posError[:,1:4])))
 
@@ -216,7 +229,7 @@ def multiBodyGravity(show_plots):
     gravBodies['sun'].isCentralBody = True
 
     stringCurrent = "2008 September 19, 04:00:00.0"
-    gravFactory.createSpiceInterface(bskPath +'/supportData/EphemerisData/', stringCurrent)
+    gravFactory.createSpiceInterface(time=stringCurrent)
     gravFactory.spiceObject.zeroBase = 'Earth'
 
     scObject.gravField.gravBodies = spacecraft.GravBodyVector(list(gravFactory.gravBodies.values()))
@@ -228,11 +241,16 @@ def multiBodyGravity(show_plots):
     #       separate from the earlier SPICE setup that was loaded to BSK.  This is why
     #       all required SPICE libraries must be included when setting up and loading
     #       SPICE kernels in Python.
-    pyswice.furnsh_c(bskPath + '/supportData/EphemerisData/de430.bsp')
-    pyswice.furnsh_c(bskPath + '/supportData/EphemerisData/naif0012.tls')
-    pyswice.furnsh_c(bskPath + '/supportData/EphemerisData/de-403-masses.tpc')
-    pyswice.furnsh_c(bskPath + '/supportData/EphemerisData/pck00010.tpc')
-    pyswice.furnsh_c(path + '/../_UnitTest/nh_pred_od077.bsp')
+    de430_path = get_path(DataFile.EphemerisData.de430)
+    naif0012_path = get_path(DataFile.EphemerisData.naif0012)
+    de403masses_path = get_path(DataFile.EphemerisData.de_403_masses)
+    pck00010_path = get_path(DataFile.EphemerisData.pck00010)
+    nh_pred_od077_path = get_path(DataFile.EphemerisData.nh_pred_od077)
+    pyswice.furnsh_c(str(de430_path))
+    pyswice.furnsh_c(str(naif0012_path))
+    pyswice.furnsh_c(str(de403masses_path))
+    pyswice.furnsh_c(str(pck00010_path))
+    pyswice.furnsh_c(str(nh_pred_od077_path))
 
     unitTestSim.AddModelToTask(unitTaskName, scObject, 9)
 
@@ -287,11 +305,16 @@ def multiBodyGravity(show_plots):
     posInc = numpy.array(posInc)
 
     gravFactory.unloadSpiceKernels()
-    pyswice.unload_c(bskPath + '/supportData/EphemerisData/de430.bsp')
-    pyswice.unload_c(bskPath + '/supportData/EphemerisData/naif0012.tls')
-    pyswice.unload_c(bskPath + '/supportData/EphemerisData/de-403-masses.tpc')
-    pyswice.unload_c(bskPath + '/supportData/EphemerisData/pck00010.tpc')
-    pyswice.unload_c(path + '/../_UnitTest/nh_pred_od077.bsp')
+    de430_path = get_path(DataFile.EphemerisData.de430)
+    naif0012_path = get_path(DataFile.EphemerisData.naif0012)
+    de403masses_path = get_path(DataFile.EphemerisData.de_403_masses)
+    pck00010_path = get_path(DataFile.EphemerisData.pck00010)
+    nh_pred_od077_path = get_path(DataFile.EphemerisData.nh_pred_od077)
+    pyswice.unload_c(str(de430_path))
+    pyswice.unload_c(str(naif0012_path))
+    pyswice.unload_c(str(de403masses_path))
+    pyswice.unload_c(str(pck00010_path))
+    pyswice.unload_c(str(nh_pred_od077_path))
 
     plt.close("all")
     plt.figure()

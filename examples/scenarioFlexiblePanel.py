@@ -287,7 +287,7 @@ def setUpGravity(scSim, scObject):
     gravFactory.addBodiesTo(scObject)
 
     timeInitString = "2012 MAY 1 00:28:30.0"
-    gravFactory.createSpiceInterface(timeInitString, epochInMsg=True)
+    gravFactory.createSpiceInterface(time=timeInitString, epochInMsg=True)
     gravFactory.spiceObject.zeroBase = "earth"
     scSim.AddModelToTask(scSim.dynTaskName, gravFactory.spiceObject)
 

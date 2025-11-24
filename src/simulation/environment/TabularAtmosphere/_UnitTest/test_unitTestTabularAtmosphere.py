@@ -41,6 +41,10 @@ from Basilisk.architecture import messaging
 from Basilisk.architecture import bskLogging
 from Basilisk.utilities import orbitalMotion
 from Basilisk.utilities.readAtmTable import readAtmTable
+from Basilisk.utilities.supportData.dataFetcher import (
+    get_path,
+    DataFile,
+)
 
 @pytest.mark.parametrize("accuracy", [1e-12])
 @pytest.mark.parametrize("altitude", [42.0, 33.33333, 10000.0, -10.0]) # exact, interpolate, above, below
@@ -105,8 +109,8 @@ def tabularAtmosphereTestFunction(altitude, accuracy, useMinReach, useMaxReach):
 
     # define constants & load data
     r_eq = 6378136.6
-    filename = bskPath + '/supportData/AtmosphereData/EarthGRAMNominal.txt'
-    altList, rhoList, tempList = readAtmTable(filename,'EarthGRAM')
+    atm_path = get_path(DataFile.AtmosphereData.EarthGRAMNominal)
+    altList, rhoList, tempList = readAtmTable(str(atm_path),'EarthGRAM')
 
     # assign constants & ref. data to module
     module.planetRadius = r_eq
